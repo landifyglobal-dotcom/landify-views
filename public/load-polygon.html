@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polygon Viewer</title>
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Courier New', monospace;
+    background: #0a0e1a;
+    color: #e0e8f0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    padding: 12px 20px;
+    background: rgba(10,14,26,0.95);
+    border-bottom: 1px solid rgba(0,200,160,0.2);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 10;
+  }
+
+  .logo {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #00c8a0, #0080ff);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: bold; color: #fff;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #a8c4d8;
+  }
+
+  .badge {
+    margin-left: auto;
+    font-size: 11px;
+    padding: 3px 10px;
+    background: rgba(0,200,160,0.12);
+    border: 1px solid rgba(0,200,160,0.35);
+    border-radius: 20px;
+    color: #00c8a0;
+    letter-spacing: 0.05em;
+  }
+
+  #map {
+    flex: 1;
+    position: relative;
+  }
+
+  /* Mapbox label overrides */
+  .mapboxgl-ctrl-bottom-left,
+  .mapboxgl-ctrl-bottom-right { display: none; }
+
+  /* Edge length labels rendered as HTML overlays */
+  .edge-label {
+    position: absolute;
+    background: rgba(10, 14, 26, 0.88);
+    border: 1px solid rgba(0, 200, 160, 0.55);
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #00e8b8;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    letter-spacing: 0.04em;
+    box-shadow: 0 0 10px rgba(0,200,160,0.18);
+  }
+
+  /* Point labels */
+  .point-label {
+    position: absolute;
+    background: rgba(0,200,160,0.9);
+    border-radius: 50%;
+    width: 22px; height: 22px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: #0a0e1a;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    box-shadow: 0 0 8px rgba(0,200,160,0.5);
+  }
+
+  /* Info panel */
+  #info-panel {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    background: rgba(10,14,26,0.92);
+    border: 1px solid rgba(0,200,160,0.25);
+    border-radius: 8px;
+    padding: 14px 18px;
+    min-width: 220px;
+    z-index: 5;
+    backdrop-filter: blur(4px);
+  }
+
+  #info-panel h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #5a8aa0;
+    margin-bottom: 10px;
+  }
+
+  .edge-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 12px;
+  }
+
+  .edge-row:last-child { border-bottom: none; }
+
+  .edge-name {
+    color: #7ab8d0;
+    font-weight: 600;
+    margin-right: 12px;
+  }
+
+  .edge-dist {
+    color: #00e8b8;
+    font-weight: 700;
+  }
+
+  .total-row {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(0,200,160,0.3);
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+
+  .total-row .edge-name { color: #a8c4d8; }
+  .total-row .edge-dist { color: #fff; }
+
+  /* Controls */
+  .mapboxgl-ctrl-group {
+    background: rgba(10,14,26,0.9) !important;
+    border: 1px solid rgba(0,200,160,0.25) !important;
+    border-radius: 6px !important;
+  }
+  .mapboxgl-ctrl-group button {
+    background: transparent !important;
+    color: #7ab8d0 !important;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⬡</div>
+  <h1>Polygon Viewer — Mapbox</h1>
+  <span class="badge">WGS-84</span>
+</header>
+
+<div id="map"></div>
+
+<script>
+// ── Polygon data ──────────────────────────────────────────
+const coords = [
+  [108.03581656, 12.67521719],
+  [108.03585194, 12.67534568],
+  [108.03591225, 12.67532995],
+  [108.03587381, 12.67520146],
+  [108.03581656, 12.67521719]  // close
+];
+
+const labels = ['A', 'B', 'C', 'D'];
+
+// ── Haversine distance (metres) ───────────────────────────
+function haversine([lng1, lat1], [lng2, lat2]) {
+  const R = 6371000;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.asin(Math.sqrt(a));
+}
+
+function fmtDist(m) {
+  return m >= 1000 ? (m/1000).toFixed(3) + ' km' : m.toFixed(2) + ' m';
+}
+
+// ── Compute edges ─────────────────────────────────────────
+const edges = [];
+for (let i = 0; i < labels.length; i++) {
+  const from = i;
+  const to   = (i + 1) % labels.length;
+  const dist = haversine(coords[from], coords[to]);
+  const mid  = [
+    (coords[from][0] + coords[to][0]) / 2,
+    (coords[from][1] + coords[to][1]) / 2
+  ];
+  edges.push({
+    name: `${labels[from]}–${labels[to]}`,
+    dist,
+    mid
+  });
+}
+
+// ── Mapbox token (public demo token) ─────────────────────
+// Người dùng nên thay bằng token của mình tại mapbox.com
+mapboxgl.accessToken = 'pk.eyJ1IjoibWFwYm94IiwiYSI6ImNpejY4M29iazA2Z2gycXA4N21wYjB2bngifQ.-g_vE53SD2WrJ6tFX7QHmA';
+
+// ── Bounding box centre ───────────────────────────────────
+const lngs = coords.map(c => c[0]);
+const lats = coords.map(c => c[1]);
+const centerLng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+const centerLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+
+// ── Init map ──────────────────────────────────────────────
+const map = new mapboxgl.Map({
+  container: 'map',
+  style: 'mapbox://styles/mapbox/dark-v11',
+  center: [centerLng, centerLat],
+  zoom: 19,
+  pitch: 0,
+  bearing: 0
+});
+
+map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+
+// ── Add polygon + vertex dots after load ──────────────────
+map.on('load', () => {
+
+  // Filled polygon
+  map.addSource('polygon', {
+    type: 'geojson',
+    data: {
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [coords] }
+    }
+  });
+
+  map.addLayer({
+    id: 'polygon-fill',
+    type: 'fill',
+    source: 'polygon',
+    paint: {
+      'fill-color': '#00c8a0',
+      'fill-opacity': 0.18
+    }
+  });
+
+  map.addLayer({
+    id: 'polygon-outline',
+    type: 'line',
+    source: 'polygon',
+    paint: {
+      'line-color': '#00e8b8',
+      'line-width': 2.5,
+      'line-dasharray': [1, 0]
+    }
+  });
+
+  // Vertex dots
+  const vertexGeoJSON = {
+    type: 'FeatureCollection',
+    features: labels.map((lbl, i) => ({
+      type: 'Feature',
+      properties: { label: lbl },
+      geometry: { type: 'Point', coordinates: coords[i] }
+    }))
+  };
+
+  map.addSource('vertices', { type: 'geojson', data: vertexGeoJSON });
+
+  map.addLayer({
+    id: 'vertex-circles',
+    type: 'circle',
+    source: 'vertices',
+    paint: {
+      'circle-radius': 6,
+      'circle-color': '#00e8b8',
+      'circle-stroke-width': 2,
+      'circle-stroke-color': '#0a0e1a'
+    }
+  });
+
+  // Render HTML overlays
+  renderOverlays();
+});
+
+// Re-render overlays on map move
+map.on('move', renderOverlays);
+map.on('zoom', renderOverlays);
+
+// ── HTML overlay rendering ────────────────────────────────
+let overlayEls = [];
+
+function renderOverlays() {
+  // Remove old
+  overlayEls.forEach(el => el.remove());
+  overlayEls = [];
+
+  const container = map.getContainer();
+
+  // Point labels (A, B, C, D)
+  labels.forEach((lbl, i) => {
+    const px = map.project(coords[i]);
+    const el = document.createElement('div');
+    el.className = 'point-label';
+    el.textContent = lbl;
+    el.style.left = px.x + 'px';
+    el.style.top  = (px.y - 18) + 'px';
+    container.appendChild(el);
+    overlayEls.push(el);
+  });
+
+  // Edge length labels at midpoints
+  edges.forEach(edge => {
+    const px = map.project(edge.mid);
+    const el = document.createElement('div');
+    el.className = 'edge-label';
+    el.textContent = fmtDist(edge.dist);
+    el.style.left = px.x + 'px';
+    el.style.top  = px.y + 'px';
+    container.appendChild(el);
+    overlayEls.push(el);
+  });
+}
+
+// ── Info panel ────────────────────────────────────────────
+const panel = document.createElement('div');
+panel.id = 'info-panel';
+
+const totalPerim = edges.reduce((s, e) => s + e.dist, 0);
+
+panel.innerHTML = `
+  <h3>Chiều dài các cạnh</h3>
+  ${edges.map(e => `
+    <div class="edge-row">
+      <span class="edge-name">${e.name}</span>
+      <span class="edge-dist">${fmtDist(e.dist)}</span>
+    </div>
+  `).join('')}
+  <div class="total-row">
+    <span class="edge-name">Chu vi</span>
+    <span class="edge-dist">${fmtDist(totalPerim)}</span>
+  </div>
+`;
+
+document.getElementById('map').appendChild(panel);
+</script>
+
+</body>
+</html>

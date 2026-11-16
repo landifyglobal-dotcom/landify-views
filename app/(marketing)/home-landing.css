@@ -1,0 +1,101 @@
+:root {
+  --home-ink: #115E59;
+  --home-blue: #0F766E;
+  --home-blue-bright: #115E59;
+  --home-yellow: #F59E0B;
+  --home-sky: #F0FDFA;
+  --home-mint: #CCFBF1;
+  --home-paper: #F8FAFC;
+  --home-surface: #ffffff;
+  --home-card-shadow: 0 8px 24px rgba(17, 94, 89, 0.05);
+  --home-card-shadow-hover: 0 12px 28px rgba(15, 118, 110, 0.12);
+}
+
+@keyframes home-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes home-brand-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.home-anim-brand {
+  animation: home-brand-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.home-anim-1 {
+  animation: home-fade-up 0.7s ease-out 0.12s both;
+}
+
+.home-anim-2 {
+  animation: home-fade-up 0.75s ease-out 0.22s both;
+}
+
+.home-anim-3 {
+  animation: home-fade-up 0.8s ease-out 0.34s both;
+}
+
+.home-nav-link {
+  position: relative;
+  color: var(--home-ink);
+  transition: color 0.2s ease;
+}
+
+.home-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 0;
+  height: 2px;
+  background: var(--home-yellow);
+  transition: width 0.25s ease;
+}
+
+.home-nav-link:hover {
+  color: var(--home-blue);
+}
+
+.home-nav-link:hover::after {
+  width: 100%;
+}
+
+.home-card {
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: var(--home-card-shadow);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.home-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(186, 230, 253, 0.95);
+  box-shadow: var(--home-card-shadow-hover);
+}
+
+.home-section {
+  padding-top: 2.75rem;
+  padding-bottom: 2.75rem;
+}
+
+@media (min-width: 640px) {
+  .home-section {
+    padding-top: 3.25rem;
+    padding-bottom: 3.25rem;
+  }
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 124" width="120" height="124" role="img" aria-label="Landify Nest"><title>Landify Nest</title><g transform="translate(0,4) scale(1)">
+<path d="M60 112 C60 112 20 78 20 50 A40 40 0 1 1 100 50 C100 78 60 112 60 112 Z" fill="#FFFFFF"/>
+<path d="M40 50 L60 32 L80 50" fill="none" stroke="#0F766E" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M38 56 Q60 86 82 56" fill="none" stroke="#FBBF24" stroke-width="7" stroke-linecap="round"/>
+<path d="M45 62 Q60 76 75 62" fill="none" stroke="#0F766E" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+<ellipse cx="60" cy="54" rx="6" ry="7.5" fill="#0F766E"/></g></svg>

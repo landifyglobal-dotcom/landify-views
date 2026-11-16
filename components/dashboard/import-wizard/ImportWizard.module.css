@@ -1,0 +1,43 @@
+.modeSwitch {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  padding: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.modeSwitchActive {
+  border-color: #0ea5e9;
+  background: #0ea5e9;
+  color: #fff;
+}
+
+.modeSwitchInactive {
+  border-color: #cbd5e1;
+  background: #fff;
+  color: #475569;
+}
+
+.modeThumb {
+  height: 24px;
+  width: 24px;
+  border-radius: 9999px;
+  background: #fff;
+}
+
+.modeThumbInactive {
+  background: #f1f5f9;
+}
+
+.dcTypeGrid {
+  width: 100%;
+}
+
+.dcTypeOptionActive {
+  border-color: #0ea5e9;
+  background: #f0f9ff;
+  box-shadow: 0 0 0 1px rgb(14 165 233 / 0.25);
+}

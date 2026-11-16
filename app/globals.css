@@ -1,0 +1,186 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --dash-bg: #070e1a;
+  --dash-fg: #e2e8f0;
+  --dash-muted: #94a3b8;
+  --side-bg: rgba(11, 20, 36, 0.95);
+  --side-border: rgba(255, 255, 255, 0.12);
+  --side-item: #e2e8f0;
+  --side-item-muted: #cbd5e1;
+  --side-item-hover: rgba(255, 255, 255, 0.12);
+  --side-item-active-bg: #115E59;
+  --side-item-active-text: #ffffff;
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+  --dash-bg: #f3f7ff;
+  --dash-fg: #0f172a;
+  --dash-muted: #475569;
+  --side-bg: rgba(255, 255, 255, 0.94);
+  --side-border: rgba(15, 23, 42, 0.12);
+  --side-item: #0f172a;
+  --side-item-muted: #334155;
+  --side-item-hover: rgba(15, 23, 42, 0.08);
+  --side-item-active-bg: #CCFBF1;
+  --side-item-active-text: #0F766E;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'kern' 1, 'liga' 1;
+}
+
+/** Trang đăng nhập / đăng ký — tránh autofill Chrome tô xanh/vàng che placeholder */
+@layer components {
+  .login-light-input:-webkit-autofill,
+  .login-light-input:-webkit-autofill:hover,
+  .login-light-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #0f172a;
+    caret-color: #0f766e;
+    transition: background-color 9999s ease-out 0s;
+    box-shadow: 0 0 0 1000px #fff inset;
+  }
+
+  .login-checkbox-landifi:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath fill='none' stroke='white' stroke-width='2' d='M1 5l3.5 3.5L11 1'/%3E%3C/svg%3E");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 12px 10px;
+  }
+
+  /**
+   * Google Identity Services: iframe mặc định inline → khe trắng/tối dưới nút khi focus/click.
+   */
+  .google-gis-host {
+    line-height: 0;
+  }
+
+  .google-gis-host iframe {
+    display: block !important;
+    vertical-align: bottom;
+  }
+
+  /** Nút GIS ẩn phía dưới lớp chữ tùy chỉnh — vẫn cần DOM để .click() [role=button]. */
+  .google-gis-host.google-gis-host--silent {
+    line-height: normal;
+    pointer-events: none;
+  }
+
+  .google-gis-host.google-gis-host--silent iframe {
+    pointer-events: none;
+  }
+}
+
+
+/* Nội dung bài viết (Markdown đã render) — dùng ở trang /tin-tuc/[slug] và xem trước trong trình soạn thảo */
+@layer components {
+  .article-content {
+    @apply text-[16px] leading-[1.8] text-slate-700;
+  }
+  .article-content > * + * {
+    @apply mt-5;
+  }
+  .article-content h2 {
+    @apply mt-10 scroll-mt-24 font-display text-2xl font-bold tracking-[-0.02em] text-[#115E59];
+  }
+  .article-content h3 {
+    @apply mt-8 scroll-mt-24 font-display text-xl font-bold text-slate-900;
+  }
+  .article-content h4,
+  .article-content h5,
+  .article-content h6 {
+    @apply mt-6 font-semibold text-slate-900;
+  }
+  .article-content a {
+    @apply font-medium text-[#0F766E] underline decoration-[#0F766E]/30 underline-offset-4 transition hover:decoration-[#0F766E];
+  }
+  .article-content strong {
+    @apply font-semibold text-slate-900;
+  }
+  .article-content ul {
+    @apply list-disc space-y-2 pl-6 marker:text-[#F59E0B];
+  }
+  .article-content ol {
+    @apply list-decimal space-y-2 pl-6 marker:font-semibold marker:text-[#0F766E];
+  }
+  .article-content blockquote {
+    @apply rounded-r-2xl border-l-4 border-[#F59E0B] bg-amber-50/60 px-5 py-3 italic text-slate-700;
+  }
+  .article-content code {
+    @apply rounded-md bg-slate-100 px-1.5 py-0.5 text-[0.9em] text-[#115E59];
+  }
+  .article-content pre {
+    @apply overflow-x-auto rounded-2xl bg-slate-900 p-4 text-sm text-slate-100;
+  }
+  .article-content pre code {
+    @apply bg-transparent p-0 text-inherit;
+  }
+  .article-content img {
+    @apply h-auto max-w-full rounded-2xl;
+  }
+  .article-content figure img {
+    @apply w-full;
+  }
+  .article-content figcaption {
+    @apply mt-2 text-center text-sm text-slate-500;
+  }
+  .article-content hr {
+    @apply my-10 border-slate-200;
+  }
+  .article-content .table-wrap {
+    @apply overflow-x-auto rounded-2xl border border-slate-200;
+  }
+  .article-content table {
+    @apply w-full border-collapse text-sm;
+  }
+  .article-content th {
+    @apply bg-[#F0FDFA] px-4 py-2.5 text-left font-semibold text-[#115E59];
+  }
+  .article-content td {
+    @apply border-t border-slate-100 px-4 py-2.5;
+  }
+}
+
+/* Thang chữ trang chi tiết tin: 26 (tiêu đề) · 20 (khối lớn) · 17 (tiêu đề khối) · 15 (nội dung) · 13 (phụ) · 11 (nhãn) */
+@layer components {
+  .detail-title {
+    @apply font-display text-[22px] leading-[1.25] font-bold tracking-[-0.02em] text-slate-900 sm:text-[26px];
+  }
+  .detail-h2 {
+    @apply font-display text-[17px] leading-snug font-bold tracking-[-0.01em] text-slate-900;
+  }
+  .detail-h2-lg {
+    @apply font-display text-xl leading-snug font-bold tracking-[-0.015em] text-slate-900;
+  }
+  .detail-eyebrow {
+    @apply text-[11px] font-semibold tracking-[0.08em] text-slate-500 uppercase;
+  }
+}
+
+/* Ô soạn mô tả tin đăng: cỡ khớp với ListingRichDescription */
+.listing-rich-editor font[size='1'],
+.listing-rich-editor font[size='2'] { font-size: 0.87em; }
+.listing-rich-editor font[size='3'],
+.listing-rich-editor font[size='4'] { font-size: 1em; }
+.listing-rich-editor font[size='5'] { font-size: 1.27em; line-height: 1.375; }
+.listing-rich-editor font[size='6'],
+.listing-rich-editor font[size='7'] { font-size: 1.53em; line-height: 1.25; }
+.listing-rich-editor b,
+.listing-rich-editor strong { font-weight: 600; color: #0f172a; }
+.listing-rich-editor font[color='#64748b'] { font-weight: 300; }
+.listing-rich-editor[data-empty='true']::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: #94a3b8;
+  pointer-events: none;
+}

@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "updatedAt": "2026-07-13T13:21:46.280Z",
+  "groups": [
+    {
+      "id": "equipment",
+      "label": "Thiết bị",
+      "description": "Tiện nghi trong phòng và đồ gia dụng",
+      "sortOrder": 0,
+      "active": true,
+      "items": [
+        {
+          "id": "ac",
+          "label": "Máy lạnh",
+          "sortOrder": 0,
+          "active": true
+        },
+        {
+          "id": "private_wc",
+          "label": "WC riêng",
+          "sortOrder": 1,
+          "active": true
+        },
+        {
+          "id": "water_heater",
+          "label": "Nóng lạnh",
+          "sortOrder": 2,
+          "active": true
+        },
+        {
+          "id": "wifi",
+          "label": "Wifi",
+          "sortOrder": 3,
+          "active": true
+        },
+        {
+          "id": "balcony",
+          "label": "Ban công",
+          "sortOrder": 4,
+          "active": true
+        },
+        {
+          "id": "wardrobe",
+          "label": "Tủ quần áo",
+          "sortOrder": 5,
+          "active": true
+        },
+        {
+          "id": "bed",
+          "label": "Giường / nệm",
+          "sortOrder": 6,
+          "active": true
+        },
+        {
+          "id": "kitchen",
+          "label": "Bếp",
+          "sortOrder": 7,
+          "active": true
+        },
+        {
+          "id": "fridge",
+          "label": "Tủ lạnh",
+          "sortOrder": 8,
+          "active": true
+        },
+        {
+          "id": "washer",
+          "label": "Máy giặt",
+          "sortOrder": 9,
+          "active": true
+        },
+        {
+          "id": "washer_shared",
+          "label": "Máy giặt chung",
+          "sortOrder": 10,
+          "active": true
+        },
+        {
+          "id": "table",
+          "label": "Bàn ghế",
+          "sortOrder": 11,
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "building",
+      "label": "Khu vực & an ninh",
+      "description": "Tiện ích chung / bảo vệ",
+      "sortOrder": 1,
+      "active": true,
+      "items": [
+        {
+          "id": "parking",
+          "label": "Chỗ để xe",
+          "sortOrder": 0,
+          "active": true
+        },
+        {
+          "id": "camera",
+          "label": "Camera",
+          "sortOrder": 1,
+          "active": true
+        },
+        {
+          "id": "security",
+          "label": "Bảo vệ",
+          "sortOrder": 2,
+          "active": true
+        },
+        {
+          "id": "elevator",
+          "label": "Thang máy",
+          "sortOrder": 3,
+          "active": true
+        },
+        {
+          "id": "a_khoa_van_tay_1gmp",
+          "label": "Khoá vân tay",
+          "sortOrder": 4,
+          "active": true
+        }
+      ]
+    }
+  ],
+  "specials": [
+    {
+      "id": "sp_newly_built",
+      "label": "Trọ mới xây",
+      "hint": "Ưu tiên nổi bật trên maps",
+      "mapPriority": 100,
+      "sortOrder": 0,
+      "active": true,
+      "role": "newly_built"
+    },
+    {
+      "id": "sp_shared",
+      "label": "Ở ghép",
+      "hint": "Tìm bạn ở chung phòng / căn",
+      "mapPriority": 40,
+      "sortOrder": 1,
+      "active": true,
+      "role": "none"
+    },
+    {
+      "id": "sp_pass",
+      "label": "Pass trọ",
+      "hint": "Sang nhượng hợp đồng đang thuê",
+      "mapPriority": 40,
+      "sortOrder": 2,
+      "active": true,
+      "role": "none"
+    }
+  ]
+}
