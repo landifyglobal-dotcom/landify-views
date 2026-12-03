@@ -30,6 +30,7 @@ import { formatListingDate, formatVnd } from '@/lib/sample-room-listings';
 import { buildListingPublicPath } from '@/lib/listing-slug';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
+import { depositSummary, formatLeaseMonths, formatMaxOccupants } from '@/lib/rental-terms';
 
 type DetailTab = 'info' | 'reports';
 
@@ -751,13 +752,13 @@ export function AdminListingDetailPanel({
         <ExpandSection
           id="pricing"
           title="Giá & chi phí"
-          summary={`${formatVnd(listing.price)} · cọc ${formatVnd(listing.deposit)}`}
+          summary={`${formatVnd(listing.price)} · cọc ${depositSummary(listing, formatVnd, { short: true })}`}
           open={open.pricing}
           onToggle={toggle}
         >
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             <Field label="Giá thuê" value={formatVnd(listing.price)} emphasize />
-            <Field label="Đặt cọc" value={formatVnd(listing.deposit)} />
+            <Field label="Đặt cọc" value={depositSummary(listing, formatVnd)} />
             <Field label="Điện" value={`${formatVnd(listing.electricPrice)}/kWh`} />
             <Field label="Nước" value={formatVnd(listing.waterPrice)} />
             <Field label="Phí dịch vụ" value={formatVnd(listing.serviceFee)} />
@@ -864,7 +865,14 @@ export function AdminListingDetailPanel({
             )}
             <Field label="Tầng" value={listing.floor || '—'} />
             <Field label="Nội thất" value={listing.furnitureStatus || '—'} />
-            <Field label="Số người tối đa" value={listing.maxOccupants ?? '—'} />
+            <Field
+              label="Số người tối đa"
+              value={listing.maxOccupants != null ? formatMaxOccupants(listing.maxOccupants) : '—'}
+            />
+            <Field
+              label="Thuê tối thiểu"
+              value={listing.minLeaseMonths != null ? formatLeaseMonths(listing.minLeaseMonths) : '—'}
+            />
             <Field label="Đối tượng" value={listing.targetTenant || '—'} />
             <Field label="Giới tính" value={listing.genderRequirement || '—'} />
             <Field label="Gác" value={loftLabel} />

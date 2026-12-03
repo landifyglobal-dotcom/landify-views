@@ -85,6 +85,21 @@ export function shouldShowBedrooms(listing: {
   );
 }
 
+/** Loại hình có số WC / số tầng riêng (một căn khép kín) */
+const UNIT_DETAIL_ROOM_TYPES = new Set(['studio', 'nguyên căn', 'căn hộ mini']);
+
+/**
+ * Số WC và Tầng chỉ ghi nhận cho Studio, Nguyên căn, Căn hộ mini (tin một căn).
+ * Phòng đơn / loại khác và cơ sở nhiều khu (tầng nhập theo từng khu) không dùng.
+ */
+export function shouldShowUnitDetails(listing: {
+  roomType?: string | null;
+  isMultiZone?: boolean | null;
+}): boolean {
+  if (listing.isMultiZone) return false;
+  return UNIT_DETAIL_ROOM_TYPES.has(String(listing.roomType ?? '').normalize('NFC').trim().toLowerCase());
+}
+
 /** Thuộc tính đặc biệt của tin (không phải phân loại người đăng) */
 export const SPECIAL_AMENITY_NEWLY_BUILT = 'Trọ mới xây' as const;
 export const SPECIAL_AMENITY_SHARED = 'Ở ghép' as const;
@@ -615,7 +630,7 @@ export const LISTING_VALIDITY_META: Record<
 export function posterTypeLabel(type: RoomListingPosterType | string) {
   if (type === 'moi_gioi') return 'Môi giới';
   if (type === 'dang_thue') return 'Đang thuê';
-  if (type === 'khach') return 'Khách';
+  if (type === 'khach') return 'Khách lẻ';
   return 'Chủ nhà';
 }
 

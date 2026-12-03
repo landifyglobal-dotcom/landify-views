@@ -4,9 +4,10 @@ import {
   getMyNotificationsAction,
 } from '@/app/actions/notifications.actions';
 import { AdminReviewQueue } from '@/components/admin/AdminReviewQueue';
+import { AdminBroadcastPanel } from '@/components/admin/AdminBroadcastPanel';
 import { NotificationsListPanel } from '@/components/notifications/NotificationsListPanel';
-import { EmailNotificationSettings } from '@/components/dashboard/EmailNotificationSettings';
-import { getEmailNotificationPrefsAction } from '@/app/actions/notification-preferences.actions';
+import { NotificationPreferencesPanel } from '@/components/dashboard/NotificationPreferencesPanel';
+import { getNotificationSettingsAction } from '@/app/actions/notification-preferences.actions';
 import { getMyProfile } from '@/app/actions/profile.actions';
 
 type SearchParams = {
@@ -36,17 +37,19 @@ export default async function AdminNotificationsPage({
       ? await getAdminNotificationsAction(query)
       : await getMyNotificationsAction(query);
 
-  const [profile, emailPrefs, reviewCounts] = await Promise.all([
+  const [profile, notificationSettings, reviewCounts] = await Promise.all([
     getMyProfile(),
-    getEmailNotificationPrefsAction(),
+    getNotificationSettingsAction(),
     getAdminReviewCountsAction(),
   ]);
 
   return (
     <div className="space-y-4">
       <AdminReviewQueue counts={reviewCounts} />
-      <EmailNotificationSettings
-        initial={emailPrefs}
+      {/* Gửi toàn hệ thống — chỉ ADMIN (API cũng chặn vai trò khác) */}
+      {String(profile?.role || '').toUpperCase() === 'ADMIN' ? <AdminBroadcastPanel /> : null}
+      <NotificationPreferencesPanel
+        initial={notificationSettings}
         email={profile?.email}
         isEmailVerified={profile?.isEmailVerified ?? true}
         isStaff

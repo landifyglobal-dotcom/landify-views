@@ -51,11 +51,14 @@ export function ToastNotification({
   title,
   tone = 'success',
   durationMs = 3200,
+  showKey,
 }: {
   message?: string | null;
   title?: string;
   tone?: NoticeTone;
   durationMs?: number;
+  /** Đổi giá trị để hiện lại toast dù nội dung trùng lần trước (vd. bấm Gửi lặp lại cùng một lỗi) */
+  showKey?: number | string;
 }) {
   const text = String(message ?? '').trim();
   const [visible, setVisible] = useState(false);
@@ -68,15 +71,15 @@ export function ToastNotification({
     setVisible(true);
     const timer = setTimeout(() => setVisible(false), durationMs);
     return () => clearTimeout(timer);
-  }, [text, durationMs]);
+  }, [text, durationMs, showKey]);
 
   if (!text || !visible) return null;
 
   return (
     <div className="pointer-events-none fixed right-4 top-4 z-[80]">
       <div
-        role="status"
-        aria-live="polite"
+        role={tone === 'error' ? 'alert' : 'status'}
+        aria-live={tone === 'error' ? 'assertive' : 'polite'}
         className={cn(
           'pointer-events-auto flex min-w-[320px] max-w-[460px] items-start gap-3 rounded-2xl border px-4 py-3 shadow-xl backdrop-blur',
           toneStyles[tone].toast,

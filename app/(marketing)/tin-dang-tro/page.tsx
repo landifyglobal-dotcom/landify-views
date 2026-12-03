@@ -35,11 +35,13 @@ export default async function TinDangTroPage() {
   });
 
   return (
-    <RoomListingsBrowse
-      listings={samples}
-      isLoggedIn={isLoggedIn}
-      amenityFilterGroups={amenityFilters.groups}
-      specialAmenityLabels={amenityFilters.specialLabels}
-    />
+    <>
+      <RoomListingsBrowse
+        listings={samples}
+        isLoggedIn={isLoggedIn}
+        amenityFilterGroups={amenityFilters.groups}
+        specialAmenityLabels={amenityFilters.specialLabels}
+      />
+    </>
   );
 }

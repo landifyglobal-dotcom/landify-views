@@ -3,8 +3,13 @@
 import { AppLogo } from '@/components/layout/AppLogo';
 import { cn } from '@/lib/cn';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { FEATURE_API_KEYS } from '@/lib/features';
 import { useEffect, useMemo, useState } from 'react';
+
+/** Mục menu xác thực vai trò — chỉ hiện khi CHƯA xác thực; đã xác thực thì "Vai trò" nằm trong Cài đặt */
+const ROLE_VERIFY_HREF = '/dashboard/xac-thuc-moi-gioi';
+const ROLE_SETTINGS_HREF = '/dashboard/settings?tab=vai-tro';
 
 type SidebarClientProps = {
   canManageOrganization: boolean;
@@ -13,6 +18,8 @@ type SidebarClientProps = {
   isOrganizationLeader: boolean;
   /** Hiện «Quản lý báo cáo» khi user đã gửi ít nhất một báo cáo */
   showReportsNav?: boolean;
+  /** "Chủ nhà" / "Môi giới" / "Môi giới chuyên nghiệp" — null: chưa xác thực vai trò */
+  verifiedRoleLabel?: string | null;
   logoutAction: () => Promise<void>;
 };
 
@@ -31,7 +38,21 @@ const BASE_ITEMS: NavItem[] = [
   { href: '/dashboard/notifications', label: 'Thông báo', icon: 'bell' },
   { href: '/dashboard/billing', label: 'Thanh toán', icon: 'wallet' },
   { href: '/dashboard/account-upgrade', label: 'Nâng cấp tài khoản', icon: 'upgrade' },
-  { href: '/dashboard/settings', label: 'Cài đặt', icon: 'settings' },
+  { href: '/dashboard/xac-thuc-moi-gioi', label: 'Xác thực chủ nhà / môi giới', icon: 'shield' },
+  { href: '/dashboard/doi-tac-dich-vu', label: 'Đối tác dịch vụ', icon: 'tools' },
+  {
+    href: '/dashboard/settings',
+    label: 'Cài đặt',
+    icon: 'settings',
+    children: [
+      { href: '/dashboard/settings?tab=profile', label: 'Thông tin' },
+      { href: '/dashboard/settings?tab=public-profile', label: 'Hồ sơ cá nhân' },
+      { href: '/dashboard/settings?tab=appearance', label: 'Giao diện' },
+      { href: '/dashboard/settings?tab=notifications', label: 'Thông báo' },
+      ...(FEATURE_API_KEYS ? [{ href: '/dashboard/settings?tab=api-keys', label: 'API Keys' }] : []),
+      { href: '/dashboard/settings?tab=password', label: 'Mật khẩu' },
+    ],
+  },
 ];
 
 function Icon({ name, className }: { name: string; className?: string }) {
@@ -82,6 +103,22 @@ function Icon({ name, className }: { name: string; className?: string }) {
     return (
       <svg viewBox="0 0 24 24" fill="none" className={c}>
         <path d="M12 5v14m0-14 5 5m-5-5-5 5" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (name === 'shield') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={c}>
+        <path d="M12 3.5 5 6.5v5c0 4.3 3 7.7 7 9 4-1.3 7-4.7 7-9v-5z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="m9 12 2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (name === 'tools') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={c}>
+        <path d="M14.5 5.5a4 4 0 0 0 4.9 4.9l-8.3 8.3a2.1 2.1 0 0 1-3-3z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="m4 4 3 1 1 3-1.5 1.5-3-3z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
       </svg>
     );
   }
@@ -155,9 +192,10 @@ function MenuItem({
   pathname: string;
   onNavigate?: () => void;
 }) {
+  const search = useSearchParams();
   const hasChildren = Array.isArray(item.children) && item.children.length > 0;
   const childActive = hasChildren
-    ? item.children!.some((child) => isItemActive(pathname, child.href))
+    ? item.children!.some((child) => isChildActive(pathname, search, child.href))
     : false;
   const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
   const expandedByRoute = active || childActive;
@@ -171,7 +209,7 @@ function MenuItem({
 
   return (
     <div className="space-y-1">
-      {hasChildren ? (
+      {hasChildren && !collapsed ? (
         <button
           type="button"
           onClick={() => setExpandedOverride((prev) => !(prev ?? expandedByRoute))}
@@ -198,7 +236,7 @@ function MenuItem({
         </button>
       ) : (
         <Link
-          href={item.href}
+          href={hasChildren ? item.children![0].href : item.href}
           onClick={onNavigate}
           className={cn(
             'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition',
@@ -217,7 +255,7 @@ function MenuItem({
       {expanded ? (
         <div className="ml-8 space-y-1">
           {item.children!.map((child) => {
-            const subActive = isItemActive(pathname, child.href);
+            const subActive = isChildActive(pathname, search, child.href);
             return (
               <Link
                 key={child.href}
@@ -240,6 +278,22 @@ function MenuItem({
   );
 }
 
+/** Tab mặc định của trang khi URL chưa có ?tab= (khớp logic trang) */
+const DEFAULT_TABS: Record<string, string> = { '/dashboard/settings': 'profile' };
+
+/** Mục con có ?tab=… — chỉ sáng khi đúng trang và đúng tab */
+function isChildActive(pathname: string, search: URLSearchParams | null, href: string) {
+  const [path, query] = href.split('?');
+  if (!query) return isItemActive(pathname, path);
+  if (pathname !== path) return false;
+  const wanted = new URLSearchParams(query);
+  for (const [k, v] of wanted.entries()) {
+    const current = search?.get(k) ?? (k === 'tab' ? DEFAULT_TABS[path] ?? null : null);
+    if (current !== v) return false;
+  }
+  return true;
+}
+
 function isItemActive(pathname: string, href: string) {
   if (href === '/dashboard') {
     return pathname === '/dashboard';
@@ -253,6 +307,7 @@ export function SidebarClient({
   isOrganizationMember,
   isOrganizationLeader,
   showReportsNav = false,
+  verifiedRoleLabel = null,
   logoutAction,
 }: SidebarClientProps) {
   const pathname = usePathname();
@@ -268,13 +323,24 @@ export function SidebarClient({
   const items = useMemo(() => {
     const shouldHideBillingAndUpgrade =
       (isOrganizationAccount || isOrganizationMember) && !isOrganizationLeader;
+    // Gói cước theo vai trò người đăng áp cho mọi tài khoản → luôn hiện Thanh toán
     let rootItems = shouldHideBillingAndUpgrade
-      ? BASE_ITEMS.filter(
-          (item) => item.href !== '/dashboard/billing' && item.href !== '/dashboard/account-upgrade',
-        )
+      ? BASE_ITEMS.filter((item) => item.href !== '/dashboard/account-upgrade')
       : [...BASE_ITEMS];
     if (!showReportsNav) {
       rootItems = rootItems.filter((item) => item.href !== '/dashboard/bao-cao');
+    }
+    if (verifiedRoleLabel) {
+      // Đã xác thực: bỏ mục "Xác thực", thêm "Vai trò" vào Cài đặt (trước "Mật khẩu")
+      rootItems = rootItems
+        .filter((item) => item.href !== ROLE_VERIFY_HREF)
+        .map((item) => {
+          if (item.href !== '/dashboard/settings' || !item.children) return item;
+          const children = [...item.children];
+          const pwIndex = children.findIndex((c) => c.href.endsWith('tab=password'));
+          children.splice(pwIndex >= 0 ? pwIndex : children.length, 0, { href: ROLE_SETTINGS_HREF, label: 'Vai trò' });
+          return { ...item, children };
+        });
     }
     const settingsIndex = rootItems.findIndex((item) => item.href === '/dashboard/settings');
     const insertIndex = settingsIndex >= 0 ? settingsIndex : rootItems.length;
@@ -290,6 +356,7 @@ export function SidebarClient({
     isOrganizationLeader,
     isOrganizationMember,
     showReportsNav,
+    verifiedRoleLabel,
   ]);
 
   return (

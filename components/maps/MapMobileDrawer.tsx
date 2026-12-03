@@ -5,8 +5,12 @@ import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
+import { MapAccountDrawerEntry, type MapAccount } from '@/components/maps/MapAccountMenu';
+import { FilterIcon } from '@/components/icons/FilterIcons';
+import { SearchAlertIcon } from '@/components/icons/SearchAlertIcon';
+import { FavoriteHeartIcon } from '@/components/maps/MapFavoritesPanel';
 
-export type MapDrawerSection = 'list' | 'filters' | 'utilities' | null;
+export type MapDrawerSection = 'list' | 'filters' | 'utilities' | 'account' | 'notifications' | 'search-alerts' | 'favorites' | null;
 
 type MapMobileDrawerProps = {
   open: boolean;
@@ -25,6 +29,18 @@ type MapMobileDrawerProps = {
   isLoggedIn: boolean;
   /** Đang xem bản đồ tin của 1 người đăng */
   posterScope?: { name: string; listHref: string } | null;
+  /** Tài khoản đang đăng nhập (null = khách) */
+  account?: MapAccount | null;
+  /** Mở panel Tài khoản trong bảng kéo */
+  onOpenAccount: () => void;
+  /** Mở panel Thông báo trong bảng kéo */
+  onOpenNotifications: () => void;
+  /** Mở panel Tìm trọ (đăng ký nhận phòng phù hợp) */
+  onOpenSearchAlerts: () => void;
+  /** Mở panel Tin yêu thích */
+  onOpenFavorites: () => void;
+  /** Mở lại hướng dẫn sử dụng bản đồ */
+  onOpenGuide?: () => void;
 };
 
 const ICON = {
@@ -34,11 +50,7 @@ const ICON = {
       <path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
     </svg>
   ),
-  filters: (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
-      <path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
-    </svg>
-  ),
+  filters: <FilterIcon name="filter" className="h-5 w-5" />,
   utilities: (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
       <path
@@ -48,6 +60,19 @@ const ICON = {
         strokeLinejoin="round"
       />
       <circle cx="12" cy="11" r="2.2" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  ),
+  radar: <SearchAlertIcon />,
+  bell: (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15L6 16.5Z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </svg>
+  ),
+  guide: (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01" />
     </svg>
   ),
   tools: (
@@ -68,7 +93,7 @@ function DrawerItem({
   trailing,
 }: {
   icon: ReactNode;
-  tone: 'teal' | 'amber' | 'sky' | 'slate';
+  tone: 'teal' | 'amber' | 'sky' | 'slate' | 'rose';
   title: string;
   hint: string;
   active?: boolean;
@@ -80,6 +105,7 @@ function DrawerItem({
     amber: 'bg-amber-50 text-amber-600',
     sky: 'bg-sky-50 text-sky-600',
     slate: 'bg-slate-100 text-slate-600',
+    rose: 'bg-rose-50 text-rose-500',
   }[tone];
   return (
     <button
@@ -130,6 +156,12 @@ export function MapMobileDrawer({
   onToggleTools,
   isLoggedIn,
   posterScope,
+  account = null,
+  onOpenAccount,
+  onOpenNotifications,
+  onOpenSearchAlerts,
+  onOpenFavorites,
+  onOpenGuide,
 }: MapMobileDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -226,7 +258,33 @@ export function MapMobileDrawer({
 
       {/* Các mục */}
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-2" aria-label="Điều hướng bản đồ">
-        <p className="px-3 pb-1.5 text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase">Khám phá</p>
+        <p className="px-3 pb-1.5 text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase">Tài khoản</p>
+        <MapAccountDrawerEntry account={account} onOpen={run(onOpenAccount)} />
+        {account ? (
+          <div className="mt-1">
+            <DrawerItem
+              icon={ICON.bell}
+              tone="amber"
+              title="Thông báo"
+              hint={
+                account.unreadNotifications > 0
+                  ? `${account.unreadNotifications} thông báo chưa đọc`
+                  : 'Duyệt tin, lịch hẹn, giao dịch'
+              }
+              active={active === 'notifications'}
+              onClick={run(onOpenNotifications)}
+              trailing={
+                account.unreadNotifications > 0 ? (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                    {account.unreadNotifications > 99 ? '99+' : account.unreadNotifications}
+                  </span>
+                ) : undefined
+              }
+            />
+          </div>
+        ) : null}
+
+        <p className="mt-5 px-3 pb-1.5 text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase">Khám phá</p>
         <div className="space-y-1">
           <DrawerItem
             icon={ICON.list}
@@ -243,6 +301,22 @@ export function MapMobileDrawer({
             hint="Giá, diện tích, loại phòng, tiện nghi"
             active={active === 'filters'}
             onClick={run(onOpenFilters)}
+          />
+          <DrawerItem
+            icon={ICON.radar}
+            tone="teal"
+            title="Tìm trọ"
+            hint="Đăng ký nhận phòng phù hợp qua email"
+            active={active === 'search-alerts'}
+            onClick={run(onOpenSearchAlerts)}
+          />
+          <DrawerItem
+            icon={<FavoriteHeartIcon />}
+            tone="rose"
+            title="Yêu thích"
+            hint={favoriteCount > 0 ? `${favoriteCount} tin đã lưu — xem lại nhanh` : 'Chưa lưu tin nào'}
+            active={active === 'favorites'}
+            onClick={run(onOpenFavorites)}
           />
           {onOpenUtilities ? (
             <DrawerItem
@@ -279,6 +353,15 @@ export function MapMobileDrawer({
             </span>
           }
         />
+        {onOpenGuide ? (
+          <DrawerItem
+            icon={ICON.guide}
+            tone="slate"
+            title="Hướng dẫn sử dụng"
+            hint="Xem lại các tính năng của bản đồ"
+            onClick={run(onOpenGuide)}
+          />
+        ) : null}
       </nav>
 
       {/* Đăng tin — điểm nhấn sản phẩm */}

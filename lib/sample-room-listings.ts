@@ -1,5 +1,6 @@
 import type { ListingZoneFields } from '@/lib/listing-zones';
-export type RoomListingPosterType = 'chu_nha' | 'moi_gioi' | 'dang_thue';
+/** khach = Khách lẻ (mặc định, chưa xác thực chủ nhà / môi giới) */
+export type RoomListingPosterType = 'chu_nha' | 'moi_gioi' | 'dang_thue' | 'khach';
 
 export type SampleRoomListing = {
   id: string;
@@ -40,7 +41,16 @@ export type SampleRoomListing = {
   images: string[];
   bedrooms?: number;
   bathrooms?: number;
+  /** Điều kiện thuê (lib/rental-terms.ts) — null/undefined = không nêu */
+  minLeaseMonths?: number | null;
+  depositMonths?: number | null;
+  maxOccupants?: number | null;
   floor?: string;
+  /** Kích thước phòng (m) — tuỳ chọn; `area` là diện tích sử dụng */
+  roomLength?: number;
+  roomWidth?: number;
+  /** Diện tích phòng (m²) — mặc định dài × rộng, người đăng có thể chỉnh */
+  roomArea?: number;
   availableFrom?: string;
   postedAt: string;
   expiresAt: string;
@@ -54,6 +64,8 @@ export type SampleRoomListing = {
   ownerAccountId?: number;
   /** Mã định danh công khai 20 ký tự của người đăng */
   ownerPublicCode?: string | null;
+  /** Cấp xác thực môi giới của người đăng: 0 chưa, 1 đã xác thực, 2 nâng cao */
+  ownerBrokerLevel?: number;
   nearby: string[];
 } & ListingZoneFields;
 
@@ -338,12 +350,14 @@ export const POSTER_TYPE_LABEL: Record<RoomListingPosterType, string> = {
   chu_nha: 'Chủ nhà',
   moi_gioi: 'Môi giới',
   dang_thue: 'Đang thuê',
+  khach: 'Khách lẻ',
 };
 
 /** Chuẩn hóa posterType cũ (o_ghep) → phân loại người dùng */
 export function normalizePosterType(raw: string | undefined | null): RoomListingPosterType {
   if (raw === 'moi_gioi') return 'moi_gioi';
   if (raw === 'dang_thue') return 'dang_thue';
+  if (raw === 'khach') return 'khach';
   return 'chu_nha';
 }
 

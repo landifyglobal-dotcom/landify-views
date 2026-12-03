@@ -28,6 +28,7 @@ const VIEW_MODE_STORAGE_KEY = 'landifi-listing-view-mode';
 import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
 import { MARKETING_NAV_LINKS as BROWSE_NAV_LINKS } from '@/lib/marketing-nav';
 import { ListingBrowseCard } from '@/components/listings/ListingBrowseCard';
+import { AmenityGroupIcon, AmenityIcon, FilterIcon, FilterLabel, RoomTypeIcon } from '@/components/icons/FilterIcons';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { useSearchAnalyticsLogger, getOrCreateSearchAnonymousId } from '@/lib/search-analytics-client';
 import {
@@ -53,6 +54,22 @@ const DEFAULT_PRICE_MAX = PRICE_UNBOUNDED;
 /** Mặc định cũ (1–2tr) còn trong sessionStorage — coi như chưa chọn giá */
 const LEGACY_DEFAULT_PRICE = { min: 1_000_000, max: 2_000_000 };
 const PRICE_STEP = 100_000;
+/** Thanh kéo giá cố định 500.000 – 15.000.000: mút trái = không giới hạn dưới, mút phải = "15 tr+" */
+const PRICE_SLIDER_MIN = 500_000;
+const PRICE_SLIDER_MAX = 15_000_000;
+
+/** Đưa khoảng giá (kể cả đã lưu từ phiên trước) về thang trượt cố định. */
+function normalizeSliderPrice(min: number, max: number) {
+  const lo = min > PRICE_SLIDER_MIN ? Math.min(min, PRICE_SLIDER_MAX - PRICE_STEP) : DEFAULT_PRICE_MIN;
+  const hi = max < PRICE_SLIDER_MAX ? Math.max(max, (lo || PRICE_SLIDER_MIN) + PRICE_STEP) : PRICE_UNBOUNDED;
+  return { min: lo, max: hi };
+}
+
+/** Vị trí % trên thanh trượt (giá ngoài thang dồn về 2 mút). */
+function sliderPct(value: number) {
+  const v = Math.min(Math.max(value, PRICE_SLIDER_MIN), PRICE_SLIDER_MAX);
+  return ((v - PRICE_SLIDER_MIN) / (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) * 100;
+}
 const LISTINGS_PAGE_SIZE = 6;
 const FAVORITES_STORAGE_KEY = 'landifi-map-favorites';
 
@@ -195,12 +212,6 @@ export function RoomListingsBrowse({
     ];
   }, [amenityFilterGroups, listings]);
 
-  const priceCeiling = useMemo(() => {
-    if (!listings.length) return 10_000_000;
-    const hi = Math.max(...listings.map((l) => l.price), 0);
-    return Math.max(5_000_000, Math.ceil(hi / 500_000) * 500_000);
-  }, [listings]);
-
   const persistedBrowse = useMemo(() => loadBrowseSearchState(), []);
   // Khoảng giá ban đầu: trạng thái tab hiện tại → khoảng giá tìm gần nhất → không lọc
   const initialPrice = useMemo(() => {
@@ -212,9 +223,9 @@ export function RoomListingsBrowse({
       typeof pMax === 'number' &&
       Number.isFinite(pMax) &&
       !(pMin === LEGACY_DEFAULT_PRICE.min && pMax === LEGACY_DEFAULT_PRICE.max);
-    if (hasPersisted) return { min: pMin, max: pMax };
+    if (hasPersisted) return normalizeSliderPrice(pMin, pMax);
     const last = loadLastPriceRange();
-    if (last) return { min: last.priceMin, max: last.priceMax ?? PRICE_UNBOUNDED };
+    if (last) return normalizeSliderPrice(last.priceMin, last.priceMax ?? PRICE_UNBOUNDED);
     return { min: DEFAULT_PRICE_MIN, max: DEFAULT_PRICE_MAX };
   }, [persistedBrowse]);
 
@@ -321,7 +332,9 @@ export function RoomListingsBrowse({
       ? 'Tất cả mức giá'
       : priceMaxUnbounded
         ? `Từ ${formatVnd(priceMin)}`
-        : `${formatVnd(priceMin)} — ${formatVnd(Math.min(priceMax, priceCeiling))}`;
+        : priceMin <= 0
+          ? `Đến ${formatVnd(priceMax)}`
+          : `${formatVnd(priceMin)} — ${formatVnd(priceMax)}`;
   const priceIsFiltered =
     priceMin !== DEFAULT_PRICE_MIN || priceMax !== DEFAULT_PRICE_MAX;
   const roomTypeSelectLabel =
@@ -684,20 +697,26 @@ export function RoomListingsBrowse({
           <form onSubmit={applySearch} className="space-y-3 px-4 py-4 sm:px-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-2.5">
               <label className="block min-w-0 flex-1">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Từ khóa
+                <span className="mb-1 flex text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <FilterLabel icon="keyword">Từ khóa</FilterLabel>
                 </span>
-                <input
-                  value={draftKeyword}
-                  onChange={(e) => setDraftKeyword(e.target.value)}
-                  placeholder="VD: ĐH Cần Thơ, máy lạnh…"
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none transition focus:border-[#0F766E] focus:bg-white focus:ring-2 focus:ring-[#0F766E]/15"
-                />
+                <span className="relative block">
+                  <FilterIcon
+                    name="keyword"
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  />
+                  <input
+                    value={draftKeyword}
+                    onChange={(e) => setDraftKeyword(e.target.value)}
+                    placeholder="VD: ĐH Cần Thơ, máy lạnh…"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-9 text-sm outline-none transition focus:border-[#0F766E] focus:bg-white focus:ring-2 focus:ring-[#0F766E]/15"
+                  />
+                </span>
               </label>
 
               <label className="block w-full shrink-0 lg:w-[9.5rem]">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Xã / phường
+                <span className="mb-1 flex text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <FilterLabel icon="ward">Xã / phường</FilterLabel>
                 </span>
                 <select
                   value={ward}
@@ -714,8 +733,8 @@ export function RoomListingsBrowse({
               </label>
 
               <div ref={roomTypeSelectRef} className="relative z-30 block w-full shrink-0 lg:w-[11.5rem]">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Loại phòng
+                <span className="mb-1 flex text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <FilterLabel icon="roomType">Loại phòng</FilterLabel>
                 </span>
                 <button
                   type="button"
@@ -788,6 +807,7 @@ export function RoomListingsBrowse({
                                   </svg>
                                 ) : null}
                               </span>
+                              <RoomTypeIcon label={name} className="h-4 w-4 shrink-0 text-[#115E59]" />
                               <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
                             </button>
                           </li>
@@ -799,8 +819,8 @@ export function RoomListingsBrowse({
               </div>
 
               <div className="block w-full shrink-0 lg:w-[11.5rem]">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Khoảng giá
+                <span className="mb-1 flex text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <FilterLabel icon="price">Khoảng giá</FilterLabel>
                 </span>
                 <button
                   type="button"
@@ -830,8 +850,8 @@ export function RoomListingsBrowse({
               </div>
 
               <label className="block w-full shrink-0 lg:w-[7rem]">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Diện tích (m²)
+                <span className="mb-1 flex text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <FilterLabel icon="area">Diện tích (m²)</FilterLabel>
                 </span>
                 <input
                   type="number"
@@ -872,45 +892,49 @@ export function RoomListingsBrowse({
                   <div
                     className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[#115E59]"
                     style={{
-                      left: `calc(${(priceMin / priceCeiling) * 100}% + 4px)`,
-                      right: `calc(${100 - (Math.min(priceMax, priceCeiling) / priceCeiling) * 100}% + 4px)`,
+                      left: `calc(${sliderPct(priceMin)}% + 4px)`,
+                      right: `calc(${100 - sliderPct(priceMax)}% + 4px)`,
                     }}
                   />
                   <input
                     type="range"
-                    min={0}
-                    max={priceCeiling}
+                    min={PRICE_SLIDER_MIN}
+                    max={PRICE_SLIDER_MAX}
                     step={PRICE_STEP}
-                    value={priceMin}
+                    value={Math.max(priceMin, PRICE_SLIDER_MIN)}
                     aria-label="Giá từ"
+                    aria-valuetext={priceMin > 0 ? formatVnd(priceMin) : 'Không giới hạn dưới'}
                     onChange={(e) => {
-                      const next = Number(e.target.value);
-                      setPriceMin(Math.min(next, priceMax - PRICE_STEP));
+                      const hi = Math.min(priceMax, PRICE_SLIDER_MAX);
+                      const next = Math.min(Number(e.target.value), hi - PRICE_STEP);
+                      // Kéo về mút trái (500k) = không giới hạn dưới
+                      setPriceMin(next <= PRICE_SLIDER_MIN ? DEFAULT_PRICE_MIN : next);
                     }}
                     className="price-range-thumb absolute inset-x-0 top-0 z-20 h-8 w-full appearance-none bg-transparent"
                   />
                   <input
                     type="range"
-                    min={0}
-                    max={priceCeiling}
+                    min={PRICE_SLIDER_MIN}
+                    max={PRICE_SLIDER_MAX}
                     step={PRICE_STEP}
-                    value={Math.min(priceMax, priceCeiling)}
+                    value={Math.min(priceMax, PRICE_SLIDER_MAX)}
                     aria-label="Giá đến"
+                    aria-valuetext={priceMaxUnbounded ? 'Không giới hạn trên' : formatVnd(priceMax)}
                     onChange={(e) => {
                       const next = Number(e.target.value);
-                      // Kéo hết thanh = không giới hạn trên
+                      // Kéo hết thanh (15 tr) = không giới hạn trên
                       setPriceMax(
-                        next >= priceCeiling
+                        next >= PRICE_SLIDER_MAX
                           ? PRICE_UNBOUNDED
-                          : Math.max(next, priceMin + PRICE_STEP),
+                          : Math.max(next, Math.max(priceMin, PRICE_SLIDER_MIN) + PRICE_STEP),
                       );
                     }}
                     className="price-range-thumb absolute inset-x-0 top-0 z-30 h-8 w-full appearance-none bg-transparent"
                   />
                 </div>
                 <div className="mt-1 flex justify-between text-[10px] font-medium tabular-nums text-slate-400">
-                  <span>{formatVnd(0)}</span>
-                  <span>{formatVnd(priceCeiling)}+</span>
+                  <span>{formatVnd(PRICE_SLIDER_MIN)}</span>
+                  <span>{formatVnd(PRICE_SLIDER_MAX)}+</span>
                 </div>
               </div>
             ) : null}
@@ -960,7 +984,10 @@ export function RoomListingsBrowse({
                 aria-expanded={showAdvanced}
                 className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left"
               >
-                <span className="min-w-0">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#CCFBF1] text-[#115E59]">
+                  <FilterIcon name="filter" className="h-[18px] w-[18px]" />
+                </span>
+                <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-slate-800">
                     Bộ lọc chi tiết
                     {advancedActiveCount > 0 ? (
@@ -987,7 +1014,8 @@ export function RoomListingsBrowse({
                 <div className="space-y-5 border-t border-slate-200 px-3.5 py-4">
                   {amenityGroups.map((group) => (
                     <div key={group.id}>
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        <AmenityGroupIcon id={group.id} label={group.label} className="h-4 w-4 text-slate-400" />
                         {group.label}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -998,12 +1026,13 @@ export function RoomListingsBrowse({
                               key={name}
                               type="button"
                               onClick={() => toggleAmenity(name)}
-                              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                              className={`inline-flex items-center gap-1.5 rounded-full border py-1.5 pr-3 pl-2.5 text-xs font-semibold transition ${
                                 active
                                   ? 'border-[#115E59] bg-[#115E59] text-white'
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-[#0F766E]/50'
                               }`}
                             >
+                              <AmenityIcon label={name} className={`h-4 w-4 ${active ? '' : 'text-[#115E59]'}`} />
                               {name}
                             </button>
                           );
@@ -1013,8 +1042,8 @@ export function RoomListingsBrowse({
                   ))}
 
                   <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      Phí dịch vụ
+                    <p className="flex text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      <FilterLabel icon="serviceFee">Phí dịch vụ</FilterLabel>
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {(
@@ -1051,8 +1080,9 @@ export function RoomListingsBrowse({
                           key={name}
                           type="button"
                           onClick={() => toggleAmenity(name)}
-                          className="rounded-full bg-[#CCFBF1] px-2.5 py-1 text-[11px] font-semibold text-[#115E59] hover:bg-[#d5ebe5]"
+                          className="inline-flex items-center gap-1 rounded-full bg-[#CCFBF1] py-1 pr-2.5 pl-2 text-[11px] font-semibold text-[#115E59] hover:bg-[#d5ebe5]"
                         >
+                          <AmenityIcon label={name} className="h-3.5 w-3.5" />
                           {name} ×
                         </button>
                       ))}
@@ -1084,8 +1114,16 @@ export function RoomListingsBrowse({
           </form>
         </section>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-slate-600">
+        {/* Bố cục cố định: câu đếm 1 dòng (cắt "…"), cụm điều khiển riêng — đổi chế độ / gợi ý tải xong không làm nhảy dòng */}
+        <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <p
+            className="min-w-0 truncate text-sm text-slate-600 tabular-nums lg:flex-1"
+            title={
+              tailSuggestedListings.length > 0
+                ? `${tailSuggestedListings.length} gợi ý theo lịch sử tìm kiếm`
+                : undefined
+            }
+          >
             Hiển thị{' '}
             <span className="font-semibold text-slate-900">
               {combinedListings.length ? Math.min(visibleCount, combinedListings.length) : 0}
@@ -1099,51 +1137,54 @@ export function RoomListingsBrowse({
               </span>
             ) : null}
           </p>
-          {hasMultiZone ? (
-            <div className="flex items-center gap-2 text-sm text-slate-600">
-              Hiển thị
-              <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-white">
-                {(
-                  [
-                    ['auto', 'Mặc định'],
-                    ['point', 'Theo điểm'],
-                    ['zone', 'Theo khu'],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => changeViewMode(mode)}
-                    title={
-                      mode === 'auto'
-                        ? 'Theo thiết lập của người đăng'
-                        : mode === 'point'
-                          ? 'Mỗi cơ sở 1 mục'
-                          : 'Tách cơ sở nhiều khu thành từng khu'
-                    }
-                    className={`px-2.5 py-1.5 text-sm font-semibold ${
-                      viewMode === mode ? 'bg-[#115E59] text-white' : 'text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:shrink-0 lg:flex-nowrap lg:justify-end">
+            {hasMultiZone ? (
+              <div className="flex shrink-0 items-center gap-2 text-sm text-slate-600">
+                <span className="whitespace-nowrap">Cơ sở nhiều khu</span>
+                <div className="inline-flex shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  {(
+                    [
+                      ['auto', 'Mặc định'],
+                      ['point', 'Theo điểm'],
+                      ['zone', 'Theo khu'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => changeViewMode(mode)}
+                      title={
+                        mode === 'auto'
+                          ? 'Theo thiết lập của người đăng'
+                          : mode === 'point'
+                            ? 'Mỗi cơ sở 1 mục'
+                            : 'Tách cơ sở nhiều khu thành từng khu'
+                      }
+                      aria-pressed={viewMode === mode}
+                      className={`whitespace-nowrap px-2.5 py-1.5 text-sm font-semibold ${
+                        viewMode === mode ? 'bg-[#115E59] text-white' : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : null}
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            Sắp xếp
-            <select
-              value={sortKey}
-              onChange={(e) => setSortKey(e.target.value as SortKey)}
-              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-[#0F766E]"
-            >
-              <option value="newest">Mới nhất</option>
-              <option value="price_asc">Giá tăng dần</option>
-              <option value="price_desc">Giá giảm dần</option>
-              <option value="area_desc">Diện tích lớn</option>
-            </select>
-          </label>
+            ) : null}
+            <label className="flex shrink-0 items-center gap-2 text-sm text-slate-600">
+              <span className="whitespace-nowrap">Sắp xếp</span>
+              <select
+                value={sortKey}
+                onChange={(e) => setSortKey(e.target.value as SortKey)}
+                className="h-9 w-36 rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-[#0F766E]"
+              >
+                <option value="newest">Mới nhất</option>
+                <option value="price_asc">Giá tăng dần</option>
+                <option value="price_desc">Giá giảm dần</option>
+                <option value="area_desc">Diện tích lớn</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         {combinedListings.length ? (

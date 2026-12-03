@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import {
   getNearbyPlacesAroundAction,
@@ -148,27 +148,56 @@ function formatDistance(km: number) {
   return `${km.toFixed(2)} km`;
 }
 
+/** Giữ tab đang xem nếu còn dữ liệu, không thì chuyển sang tab đầu tiên có dữ liệu */
+function pickTab(prev: TabKey, rows: NearbyPlaceAroundItem[]): TabKey {
+  const prevTab = TABS.find((tab) => tab.key === prev);
+  if (prevTab && rows.some((row) => prevTab.match(row))) return prev;
+  const firstWithData = TABS.find((tab) => rows.some((row) => tab.match(row)));
+  return firstWithData?.key ?? prev;
+}
+
 export function ListingNearbyAmenities({
   lat,
   lng,
   listingId,
   fallbackNearby = [],
   onActivePlacesChange,
+  initialItems = null,
+  initialRadiusKm = 3,
 }: {
   lat: number;
   lng: number;
   listingId: string;
   fallbackNearby?: string[];
   onActivePlacesChange?: (places: NearbyPlaceAroundItem[], radiusKm: number) => void;
+  /** Tiện ích lấy sẵn trên server cho `initialRadiusKm` — có thì không gọi lại khi mở trang */
+  initialItems?: NearbyPlaceAroundItem[] | null;
+  initialRadiusKm?: number;
 }) {
-  const [items, setItems] = useState<NearbyPlaceAroundItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<TabKey>('school');
-  const [radiusKm, setRadiusKm] = useState<RadiusKm>(3);
+  const startRadius = ([1, 3, 5] as number[]).includes(initialRadiusKm) ? (initialRadiusKm as RadiusKm) : 3;
+  const [items, setItems] = useState<NearbyPlaceAroundItem[]>(initialItems ?? []);
+  const [loading, setLoading] = useState(!initialItems);
+  const [activeTab, setActiveTab] = useState<TabKey>(() => pickTab('school', initialItems ?? []));
+  const [radiusKm, setRadiusKm] = useState<RadiusKm>(startRadius);
   const { track } = useDetailAsyncLoading();
+  // Kết quả theo bán kính (gồm dữ liệu lấy sẵn) — đổi qua lại bán kính không gọi lại API
+  const cacheRef = useRef(
+    new Map<string, NearbyPlaceAroundItem[]>(initialItems ? [[`${listingId}:${startRadius}`, initialItems]] : []),
+  );
 
   useEffect(() => {
     let cancelled = false;
+    const key = `${listingId}:${radiusKm}`;
+    const apply = (rows: NearbyPlaceAroundItem[]) => {
+      setItems(rows);
+      setActiveTab((prev) => pickTab(prev, rows));
+    };
+    const cached = cacheRef.current.get(key);
+    if (cached) {
+      apply(cached);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     void track(async () => {
       try {
@@ -178,14 +207,9 @@ export function ListingNearbyAmenities({
           radiusKm,
           limit: radiusKm <= 1 ? 40 : radiusKm <= 3 ? 60 : 80,
         });
+        cacheRef.current.set(key, rows);
         if (cancelled) return;
-        setItems(rows);
-        setActiveTab((prev) => {
-          const prevTab = TABS.find((tab) => tab.key === prev);
-          if (prevTab && rows.some((row) => prevTab.match(row))) return prev;
-          const firstWithData = TABS.find((tab) => rows.some((row) => tab.match(row)));
-          return firstWithData?.key ?? prev;
-        });
+        apply(rows);
       } finally {
         if (!cancelled) setLoading(false);
       }

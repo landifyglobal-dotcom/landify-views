@@ -1,6 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
+import { buildAmenityFilterGroups, normalizeAmenityCatalog } from '@/lib/amenity-catalog';
+import { parseMapSeo } from '@/lib/map-seo';
+import { brokerCodeFromSlug, brokerProfilePath } from '@/lib/broker-profile';
 
 const protectedPaths = ['/dashboard', '/admin'];
 const ADMIN_ROLES = new Set(['ADMIN', 'MANAGER']);
@@ -68,8 +71,95 @@ async function checkNewsRoute(request: NextRequest): Promise<NextResponse | null
   return NextResponse.rewrite(new URL('/__khong-tim-thay__', request.url));
 }
 
+/** Nhãn tiện ích admin cấu hình (cache 60s) — slug tiện ích mới cũng là URL /maps hợp lệ */
+let amenityLabelsCache: { labels: string[]; at: number } | null = null;
+async function amenityLabels(): Promise<string[]> {
+  if (amenityLabelsCache && Date.now() - amenityLabelsCache.at < EXISTS_TTL_MS) return amenityLabelsCache.labels;
+  try {
+    const res = await fetch(`${getNestApiBaseUrl()}/amenity-catalog`, { cache: 'no-store' });
+    const catalog = normalizeAmenityCatalog(res.ok ? await res.json() : null);
+    const labels = buildAmenityFilterGroups(catalog).flatMap((g) => g.items);
+    amenityLabelsCache = { labels, at: Date.now() };
+    return labels;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Bản đồ SEO /maps/{loai-hinh}/{khu-vuc}/{gia}/{tien-ich}: trang dùng loading.tsx (stream) nên
+ * redirect()/notFound() trong page chỉ là chuyển hướng phía trình duyệt + HTTP 200.
+ * Xử lý ở đây để Google nhận 301 (slug phụ, sai thứ tự, ?ward= cũ) và 404 thật (slug lạ).
+ */
+async function checkMapsRoute(request: NextRequest): Promise<NextResponse | null> {
+  const { pathname, searchParams } = request.nextUrl;
+  if (searchParams.get('poster')) return null;
+  const segments = pathname.split('/').filter(Boolean).slice(1); // bỏ 'maps'
+  const query = Object.fromEntries(searchParams.entries());
+  let parsed = parseMapSeo(segments, query);
+  if (parsed.kind === 'notFound') parsed = parseMapSeo(segments, query, await amenityLabels());
+  if (parsed.kind === 'redirect') {
+    const res = NextResponse.redirect(new URL(parsed.to, request.url), 301);
+    // 301 không kèm cache → Chrome lưu vĩnh viễn; đổi quy tắc slug sau này khách cũ vẫn bị đưa về URL cũ
+    res.headers.set('Cache-Control', 'public, max-age=3600');
+    return res;
+  }
+  if (parsed.kind === 'notFound') return NextResponse.rewrite(new URL('/__khong-tim-thay__', request.url));
+  return null;
+}
+
+/** Họ tên của hồ sơ công khai theo mã (cache 60s); null = không có / chưa công khai */
+const brokerNameCache = new Map<string, { name: string | null; at: number }>();
+async function publicBrokerName(code: string): Promise<string | null | undefined> {
+  const hit = brokerNameCache.get(code);
+  if (hit && Date.now() - hit.at < EXISTS_TTL_MS) return hit.name;
+  try {
+    const res = await fetch(`${getNestApiBaseUrl()}/personal-profile/public/${encodeURIComponent(code)}`, {
+      cache: 'no-store',
+    });
+    if (res.status >= 500) return undefined; // API lỗi → để trang tự xử lý
+    const d = res.ok ? ((await res.json()) as { found?: boolean; profile?: { fullname?: string } }) : null;
+    const name = d?.found ? String(d.profile?.fullname ?? '') : null;
+    if (brokerNameCache.size > 500) brokerNameCache.clear();
+    brokerNameCache.set(code, { name, at: Date.now() });
+    return name;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Hồ sơ môi giới: /ho-so/{ma} (link cũ) và /moi-gioi/{ten-sai}-{ma} → 301 /moi-gioi/{ho-ten}-{ma};
+ * không có / chưa công khai → 404 thật (trang stream nên notFound() trong page chỉ ra HTTP 200).
+ */
+async function checkBrokerRoute(request: NextRequest): Promise<NextResponse | null> {
+  const parts = request.nextUrl.pathname.split('/').filter(Boolean);
+  if (parts.length !== 2) return null;
+  const code = parts[0] === 'ho-so' ? (/^[A-Za-z0-9]{20}$/.test(parts[1]!) ? parts[1]! : null) : brokerCodeFromSlug(parts[1]!);
+  const notFoundRes = () => NextResponse.rewrite(new URL('/__khong-tim-thay__', request.url));
+  if (!code) return notFoundRes();
+  const name = await publicBrokerName(code);
+  if (name === undefined) return null;
+  if (name === null) return notFoundRes();
+  const canonical = brokerProfilePath({ fullname: name, publicCode: code });
+  if (canonical !== request.nextUrl.pathname) {
+    const res = NextResponse.redirect(new URL(`${canonical}${request.nextUrl.search}`, request.url), 301);
+    res.headers.set('Cache-Control', 'public, max-age=3600');
+    return res;
+  }
+  return null;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith('/ho-so/') || pathname.startsWith('/moi-gioi/')) {
+    return (await checkBrokerRoute(request)) ?? NextResponse.next();
+  }
+
+  if (pathname === '/maps' || pathname.startsWith('/maps/')) {
+    return (await checkMapsRoute(request)) ?? NextResponse.next();
+  }
 
   if (pathname.startsWith('/tin-tuc/')) {
     return (await checkNewsRoute(request)) ?? NextResponse.next();
@@ -106,5 +196,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/tin-tuc/:path+'],
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/tin-tuc/:path+', '/maps', '/maps/:path*', '/ho-so/:path+', '/moi-gioi/:path+'],
 };

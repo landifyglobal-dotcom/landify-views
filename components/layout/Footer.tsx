@@ -9,6 +9,7 @@ const DEFAULT_CONTACT: PublicSiteContact = {
   email: '',
   address: 'Phường Cái Răng, TP. Cần Thơ',
   facebook: 'https://www.facebook.com/landifi',
+  zalo: '',
   linkedin: 'https://www.linkedin.com/company/landifi',
   tiktok: 'https://www.tiktok.com/@landifi',
   maintenanceMode: false,

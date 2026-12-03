@@ -29,6 +29,7 @@ type ListingContactCardProps = {
     | 'ownerListingCount'
     | 'ownerPublicCode'
     | 'ownerAccountId'
+    | 'ownerBrokerLevel'
   > &
     Pick<ListingZoneFields, 'zoneCode' | 'isExpired' | 'isFull'> & {
       listingSource?: 'user' | 'scraped';
@@ -189,9 +190,26 @@ export function ListingContactCard({
                 {listing.contactName}
               </p>
             )}
-            <p className={`text-slate-600 ${compact ? 'mt-0.5 text-xs' : 'mt-0.5 text-sm'}`}>
-              {POSTER_TYPE_LABEL[listing.posterType]}
-            </p>
+            {/* Môi giới đã xác thực: huy hiệu thay cho dòng vai trò để không lặp chữ "Môi giới" */}
+            {!listing.ownerBrokerLevel ? (
+              <p className={`text-slate-600 ${compact ? 'mt-0.5 text-xs' : 'mt-0.5 text-sm'}`}>
+                {POSTER_TYPE_LABEL[listing.posterType]}
+              </p>
+            ) : null}
+            {listing.ownerBrokerLevel ? (
+              <p
+                className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  listing.ownerBrokerLevel >= 2 ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'
+                }`}
+                title={
+                  listing.ownerBrokerLevel >= 2
+                    ? 'Đã xác thực CCCD và chứng chỉ hành nghề môi giới bất động sản'
+                    : 'Đã xác thực căn cước công dân'
+                }
+              >
+                ✓ {listing.ownerBrokerLevel >= 2 ? 'Môi giới chuyên nghiệp' : 'Môi giới'}
+              </p>
+            ) : null}
             {listing.contactAvatarUrl ? (
               <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#CCFBF1] px-2 py-0.5 text-[10px] font-semibold text-[#115E59]">
                 Có ảnh đại diện

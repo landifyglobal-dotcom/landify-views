@@ -13,6 +13,7 @@ import { ListingZonesManager } from '@/components/dashboard/listings/ListingZone
 import { ListingContentAssistant } from '@/components/dashboard/listings/ListingContentAssistant';
 import Image from 'next/image';
 import Link from 'next/link';
+import { depositSummary, rentalTermRows } from '@/lib/rental-terms';
 
 export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
   const imageItems =
@@ -183,8 +184,14 @@ export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-slate-500">Đặt cọc</dt>
-                <dd className="font-medium text-slate-900">{formatVnd(listing.deposit)}</dd>
+                <dd className="font-medium text-slate-900">{depositSummary(listing, formatVnd)}</dd>
               </div>
+              {rentalTermRows(listing, { omitDeposit: true }).map((row) => (
+                <div key={row.key} className="flex justify-between gap-3">
+                  <dt className="text-slate-500">{row.label}</dt>
+                  <dd className="font-medium text-slate-900">{row.value}</dd>
+                </div>
+              ))}
               <div className="flex justify-between gap-3">
                 <dt className="text-slate-500">Điện</dt>
                 <dd className="font-medium text-slate-900">{formatVnd(listing.electricPrice)}/kWh</dd>

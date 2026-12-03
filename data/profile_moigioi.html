@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nguyễn Minh Tuấn | Chuyên Viên Tư Vấn Bất Động Sản Cao Cấp</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Inter hỗ trợ tiếng Việt sắc nét -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  
+  <!-- FontAwesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Cấu hình Tailwind mở rộng bảng màu & font chữ -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              800: '#1E293B',
+              900: '#0F172A',
+              950: '#090D16',
+            },
+            gold: {
+              500: '#F59E0B',
+              600: '#D97706',
+              700: '#B45309',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Tùy chỉnh thanh cuộn & hiệu ứng mượt */
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+
+    .hero-pattern {
+      background-color: #0F172A;
+      background-image: radial-gradient(rgba(217, 119, 6, 0.14) 1px, transparent 1px),
+                        radial-gradient(rgba(255, 255, 255, 0.05) 1px, #0F172A 1px);
+      background-size: 32px 32px;
+      background-position: 0 0, 16px 16px;
+    }
+
+    /* Hiệu ứng xuất hiện Modal */
+    @keyframes modalFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-modal {
+      animation: modalFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Custom scrollbar cho modal */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #F1F5F9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500/20 selection:text-amber-700">
+
+  <!-- =====================================================================
+       1. THANH ĐIỀU HƯỚNG CỐ ĐỊNH (STICKY HEADER)
+       ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-navy-900/95 backdrop-blur-md border-b border-slate-800 text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 sm:h-20">
+        
+        <!-- Thương hiệu cá nhân -->
+        <a href="#profile" class="flex items-center gap-3 group focus:outline-none">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-white font-display font-extrabold text-lg shadow-md shadow-amber-600/20 group-hover:scale-105 transition-transform">
+            MT
+          </div>
+          <div>
+            <span class="block font-display font-bold text-base sm:text-lg tracking-tight text-white leading-tight">
+              MINH TUẤN <span class="text-amber-500">REALTY</span>
+            </span>
+            <span class="block text-[11px] text-slate-400 tracking-wider uppercase">
+              Tư vấn BĐS Chuyên Nghiệp
+            </span>
+          </div>
+        </a>
+
+        <!-- Menu điều hướng trên Desktop -->
+        <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
+          <a href="#profile" class="hover:text-amber-400 transition-colors py-2">Hồ sơ</a>
+          <a href="#listings" class="hover:text-amber-400 transition-colors py-2">Tin đăng</a>
+          <a href="#testimonials" class="hover:text-amber-400 transition-colors py-2">Đánh giá</a>
+          <a href="#contact" class="hover:text-amber-400 transition-colors py-2">Liên hệ</a>
+        </nav>
+
+        <!-- Nút hành động nhanh -->
+        <div class="hidden sm:flex items-center gap-3">
+          <button onclick="openQrModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition-all">
+            <span class="w-5 h-5 rounded-md bg-sky-500 text-white text-[10px] font-extrabold flex items-center justify-center">Zalo</span>
+            <span>Nhắn Zalo</span>
+          </button>
+          <a href="tel:0909888666" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold shadow-md shadow-amber-600/25 transition-all">
+            <i class="fa-solid fa-phone-volume animate-pulse"></i>
+            <span>Gọi tư vấn</span>
+          </a>
+        </div>
+
+        <!-- Nút mở Menu Mobile -->
+        <button id="mobile-menu-btn" aria-label="Mở menu" class="md:hidden p-2.5 rounded-xl bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 focus:outline-none">
+          <i class="fa-solid fa-bars text-lg"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Ngăn kéo điều hướng trên Mobile -->
+    <div id="mobile-menu" class="hidden md:hidden bg-navy-900 border-t border-slate-800 px-4 pt-3 pb-5 space-y-3">
+      <a href="#profile" onclick="closeMobileMenu()" class="block px-3 py-2.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-amber-400 font-medium">Hồ sơ cá nhân</a>
+      <a href="#listings" onclick="closeMobileMenu()" class="block px-3 py-2.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-amber-400 font-medium">Danh sách tin đăng</a>
+      <a href="#testimonials" onclick="closeMobileMenu()" class="block px-3 py-2.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-amber-400 font-medium">Đánh giá khách hàng</a>
+      <a href="#contact" onclick="closeMobileMenu()" class="block px-3 py-2.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-amber-400 font-medium">Liên hệ & Ký gửi</a>
+      <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+        <button onclick="closeMobileMenu(); openQrModal();" class="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold border border-slate-700">
+          <span class="px-1.5 py-0.5 rounded bg-sky-500 text-[10px] font-bold">Zalo</span>
+          <span>Nhắn Zalo</span>
+        </button>
+        <a href="tel:0909888666" class="flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-semibold">
+          <i class="fa-solid fa-phone"></i>
+          <span>0909 888 666</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       2. KHU VỰC HỒ SƠ MÔI GIỚI (HERO & AGENT PROFILE SECTION)
+       ===================================================================== -->
+  <section id="profile" class="hero-pattern text-white pt-10 pb-16 sm:pt-14 sm:pb-20 relative overflow-hidden">
+    <!-- Hiệu ứng ánh sáng nền tinh tế -->
+    <div class="absolute -top-24 -right-24 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute bottom-0 left-10 w-72 h-72 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        
+        <!-- Cột trái: Thông tin hồ sơ chi tiết -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- Huy hiệu xác thực -->
+          <div class="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs sm:text-sm font-semibold">
+            <i class="fa-solid fa-circle-check text-amber-400"></i>
+            <span>Môi giới Uy tín - Có chứng chỉ hành nghề (Số: CT-04829)</span>
+          </div>
+
+          <!-- Họ tên & Chức danh -->
+          <div>
+            <h1 class="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl text-white tracking-tight leading-tight">
+              Nguyễn Minh Tuấn
+            </h1>
+            <p class="mt-2 text-lg sm:text-xl font-semibold text-amber-400">
+              Chuyên viên Tư vấn Bất động sản Cao cấp
+            </p>
+            <div class="mt-3 flex items-center gap-2 text-slate-300 text-sm sm:text-base">
+              <i class="fa-solid fa-location-dot text-amber-500"></i>
+              <span>Khu vực hoạt động: <strong class="text-white font-medium">Quận Ninh Kiều, Cái Răng - Cần Thơ &amp; TP.HCM</strong></span>
+            </div>
+          </div>
+
+          <!-- Giới thiệu ngắn gọn -->
+          <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl">
+            Với hơn 6 năm đồng hành cùng khách hàng an cư và nhà đầu tư tại thị trường Cần Thơ &amp; TP.HCM, tôi cam kết mang đến nguồn bất động sản <span class="text-white font-medium">đã thẩm định kỹ quy hoạch, sổ hồng minh bạch, đúng giá trị thực</span>. Luôn đặt sự an toàn pháp lý và lợi ích lâu dài của khách hàng lên hàng đầu.
+          </p>
+
+          <!-- 3 Thẻ thống kê nổi bật -->
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-1">
+            <div class="bg-slate-800/80 backdrop-blur-sm border border-slate-700/80 rounded-2xl p-3.5 sm:p-5">
+              <div class="font-display font-extrabold text-2xl sm:text-3xl text-amber-400">6+</div>
+              <div class="mt-1 text-xs sm:text-sm font-medium text-slate-200">Năm kinh nghiệm</div>
+              <div class="hidden sm:block text-xs text-slate-400 mt-0.5">Thị trường Cần Thơ &amp; HCM</div>
+            </div>
+            <div class="bg-slate-800/80 backdrop-blur-sm border border-slate-700/80 rounded-2xl p-3.5 sm:p-5">
+              <div class="font-display font-extrabold text-2xl sm:text-3xl text-amber-400">150+</div>
+              <div class="mt-1 text-xs sm:text-sm font-medium text-slate-200">Giao dịch thành công</div>
+              <div class="hidden sm:block text-xs text-slate-400 mt-0.5">Nhà phố, căn hộ &amp; đất nền</div>
+            </div>
+            <div class="bg-slate-800/80 backdrop-blur-sm border border-slate-700/80 rounded-2xl p-3.5 sm:p-5">
+              <div class="font-display font-extrabold text-2xl sm:text-3xl text-amber-400">99%</div>
+              <div class="mt-1 text-xs sm:text-sm font-medium text-slate-200">Khách hàng hài lòng</div>
+              <div class="hidden sm:block text-xs text-slate-400 mt-0.5">Hỗ trợ trọn gói sang tên</div>
+            </div>
+          </div>
+
+          <!-- Nhóm nút liên hệ & tiện ích danh thiếp số -->
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <a href="tel:0909888666" class="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-sm shadow-lg shadow-amber-600/25 transition-all">
+              <i class="fa-solid fa-phone"></i>
+              <span>0909 888 666</span>
+            </a>
+
+            <button onclick="openQrModal()" class="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm shadow-lg shadow-sky-600/20 transition-all">
+              <i class="fa-solid fa-comment-dots"></i>
+              <span>Chat Zalo</span>
+            </button>
+
+            <a href="#contact" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-sm border border-slate-700 transition-all">
+              <i class="fa-solid fa-envelope text-amber-400"></i>
+              <span>Gửi Email</span>
+            </a>
+
+            <button onclick="downloadVCard()" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium text-sm border border-white/15 transition-all">
+              <i class="fa-solid fa-address-card text-amber-400"></i>
+              <span>Lưu danh bạ (vCard)</span>
+            </button>
+
+            <button onclick="openQrModal()" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium text-sm border border-white/15 transition-all" title="Quét mã QR liên hệ">
+              <i class="fa-solid fa-qrcode text-amber-400"></i>
+              <span>Mã QR</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cột phải: Thẻ ảnh chân dung chuyên nghiệp -->
+        <div class="lg:col-span-5">
+          <div class="relative max-w-md mx-auto">
+            <!-- Khung trang trí viền vàng -->
+            <div class="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-amber-600/40 via-slate-700/20 to-sky-500/30 blur-sm"></div>
+            
+            <div class="relative bg-navy-800 rounded-3xl border border-slate-700/80 overflow-hidden shadow-2xl">
+              <div class="aspect-[4/4.3] w-full overflow-hidden bg-slate-800 relative">
+                <img 
+                  src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=900&q=80" 
+                  alt="Chân dung Chuyên viên Tư vấn BĐS Nguyễn Minh Tuấn"
+                  onerror="this.onerror=null;this.src='https://placehold.co/800x860/1E293B/F8FAFC?text=Nguyen+Minh+Tuan+-+BDS';"
+                  class="w-full h-full object-cover object-top"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-transparent opacity-80"></div>
+                
+                <!-- Nhãn thông tin nổi trên ảnh -->
+                <div class="absolute bottom-4 left-4 right-4 bg-navy-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <p class="text-xs text-amber-400 font-semibold uppercase tracking-wider">Cam kết dịch vụ</p>
+                      <p class="text-sm font-medium text-white mt-0.5">Kiểm tra quy hoạch &amp; pháp lý miễn phí 100%</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                      <i class="fa-solid fa-shield-halved text-lg"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Chân thẻ hồ sơ -->
+              <div class="px-5 py-4 bg-navy-900/60 flex items-center justify-between text-xs text-slate-300">
+                <span class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                  <span class="text-emerald-400 font-medium">Đang sẵn sàng tư vấn</span>
+                </span>
+                <span>Phản hồi trung bình: <strong class="text-white">&lt; 5 phút</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       3. DANH SÁCH TIN ĐĂNG BẤT ĐỘNG SẢN (PROPERTY LISTINGS)
+       ===================================================================== -->
+  <section id="listings" class="py-16 sm:py-20 bg-slate-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <!-- Tiêu đề khu vực & Nút Đăng tin mẫu -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="inline-block text-xs font-bold uppercase tracking-widest text-amber-600 mb-2">
+            Giỏ hàng chọn lọc • Pháp lý chuẩn
+          </span>
+          <h2 class="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl text-navy-900">
+            Danh Sách Bất Động Sản Nổi Bật
+          </h2>
+          <p class="mt-2 text-slate-600 text-sm sm:text-base max-w-2xl">
+            Các sản phẩm được khảo sát thực tế, làm việc trực tiếp chính chủ và hỗ trợ thủ tục công chứng, vay ngân hàng trọn gói.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-3 self-start md:self-auto">
+          <button onclick="openAddListingModal()" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold shadow-md transition-all">
+            <i class="fa-solid fa-plus text-amber-400"></i>
+            <span>+ Đăng tin mẫu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Thanh Bộ lọc tương tác trực tiếp -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 mb-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          
+          <!-- Lọc theo nhu cầu: Tất cả / Mua bán / Cho thuê -->
+          <div class="lg:col-span-4 flex bg-slate-100 p-1 rounded-xl">
+            <button data-tx="all" onclick="setTransactionFilter('all')" class="tx-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-navy-900 text-white shadow-sm">
+              Tất cả
+            </button>
+            <button data-tx="sale" onclick="setTransactionFilter('sale')" class="tx-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-navy-900">
+              Mua bán
+            </button>
+            <button data-tx="rent" onclick="setTransactionFilter('rent')" class="tx-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-navy-900">
+              Cho thuê
+            </button>
+          </div>
+
+          <!-- Ô tìm kiếm theo tên đường / dự án -->
+          <div class="lg:col-span-4 relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input 
+              type="text" 
+              id="search-input" 
+              oninput="applyFilters()" 
+              placeholder="Tìm theo tên đường, dự án, quận..." 
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-navy-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition-all"
+            />
+          </div>
+
+          <!-- Lọc loại hình & Sắp xếp theo giá -->
+          <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+            <select id="category-select" onchange="applyFilters()" aria-label="Loại hình bất động sản" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500">
+              <option value="all">Tất cả loại hình</option>
+              <option value="Căn hộ">Căn hộ</option>
+              <option value="Nhà phố">Nhà phố</option>
+              <option value="Biệt thự">Biệt thự</option>
+              <option value="Đất nền">Đất nền</option>
+            </select>
+
+            <select id="sort-select" onchange="applyFilters()" aria-label="Sắp xếp tin đăng" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500">
+              <option value="newest">Mới cập nhật</option>
+              <option value="price-asc">Giá: Thấp đến Cao</option>
+              <option value="price-desc">Giá: Cao đến Thấp</option>
+              <option value="area-desc">Diện tích lớn nhất</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Thanh trạng thái số lượng kết quả -->
+        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-500">
+          <div>
+            Hiển thị <strong id="listing-count" class="text-navy-900 font-bold">6</strong> bất động sản phù hợp
+          </div>
+          <button onclick="resetFilters()" class="text-amber-600 hover:text-amber-700 font-semibold inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate-left text-xs"></i>
+            <span>Đặt lại bộ lọc</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Lưới hiển thị danh sách tin đăng -->
+      <div id="listings-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+        <!-- Nội dung được render tự động qua JavaScript -->
+      </div>
+
+      <!-- Thông báo khi không tìm thấy kết quả -->
+      <div id="empty-state" class="hidden bg-white rounded-2xl border border-slate-200 p-12 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 text-2xl">
+          <i class="fa-solid fa-house-circle-exclamation"></i>
+        </div>
+        <h3 class="font-display font-bold text-lg text-navy-900">Không tìm thấy bất động sản phù hợp</h3>
+        <p class="text-slate-500 text-sm mt-1 max-w-md mx-auto">
+          Bạn hãy thử thay đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc để xem toàn bộ giỏ hàng hiện có.
+        </p>
+        <button onclick="resetFilters()" class="mt-5 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold transition-all">
+          Xem tất cả tin đăng
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       4. ĐÁNH GIÁ TỪ KHÁCH HÀNG & ĐỐI TÁC (TESTIMONIALS)
+       ===================================================================== -->
+  <section id="testimonials" class="py-16 sm:py-20 bg-white border-y border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <span class="inline-block text-xs font-bold uppercase tracking-widest text-amber-600 mb-2">
+          Niềm tin từ khách hàng thực tế
+        </span>
+        <h2 class="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl text-navy-900">
+          Khách Hàng Nói Gì Về Minh Tuấn?
+        </h2>
+        <p class="mt-2 text-slate-600 text-sm sm:text-base">
+          Sự hài lòng và an tâm của khách hàng sau mỗi giao dịch chính là thước đo uy tín lớn nhất.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+        <!-- Đánh giá 1 -->
+        <div class="bg-slate-50 rounded-2xl p-6 sm:p-7 border border-slate-200/80 flex flex-col justify-between hover:shadow-md transition-shadow">
+          <div>
+            <div class="flex items-center gap-1 text-amber-500 text-sm mb-4">
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+            </div>
+            <p class="text-slate-700 text-sm sm:text-base leading-relaxed italic">
+              "Tôi ở TP.HCM tìm mua nhà phố tại Cái Răng, Cần Thơ nên rất ngại khâu kiểm tra pháp lý. Tuấn hỗ trợ check quy hoạch rất kỹ, gửi video thực tế từng góc nhà và lo trọn gói thủ tục công chứng sang tên chỉ trong 10 ngày."
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-slate-200/80 flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-full bg-navy-900 text-amber-400 font-display font-bold flex items-center justify-center shrink-0">
+              QB
+            </div>
+            <div>
+              <h4 class="font-display font-bold text-sm text-navy-900">Anh Trần Quốc Bảo</h4>
+              <p class="text-xs text-slate-500">Mua nhà phố KDC Hồng Loan • Cần Thơ</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Đánh giá 2 -->
+        <div class="bg-slate-50 rounded-2xl p-6 sm:p-7 border border-slate-200/80 flex flex-col justify-between hover:shadow-md transition-shadow">
+          <div>
+            <div class="flex items-center gap-1 text-amber-500 text-sm mb-4">
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+            </div>
+            <p class="text-slate-700 text-sm sm:text-base leading-relaxed italic">
+              "Bạn Tuấn tư vấn cực kỳ có tâm, phân tích rõ ưu nhược điểm từng dự án căn hộ chứ không hề chèo kéo. Nhờ Tuấn thương lượng giúp mà gia đình mình mua được căn hộ view sông ưng ý với mức giá tốt hơn thị trường gần 150 triệu."
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-slate-200/80 flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-full bg-amber-600 text-white font-display font-bold flex items-center justify-center shrink-0">
+              TH
+            </div>
+            <div>
+              <h4 class="font-display font-bold text-sm text-navy-900">Chị Lê Thị Thanh Hà</h4>
+              <p class="text-xs text-slate-500">Mua căn hộ Cara River Park • Ninh Kiều</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Đánh giá 3 -->
+        <div class="bg-slate-50 rounded-2xl p-6 sm:p-7 border border-slate-200/80 flex flex-col justify-between hover:shadow-md transition-shadow">
+          <div>
+            <div class="flex items-center gap-1 text-amber-500 text-sm mb-4">
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+              <i class="fa-solid fa-star"></i>
+            </div>
+            <p class="text-slate-700 text-sm sm:text-base leading-relaxed italic">
+              "Tôi ký gửi cho thuê căn shophouse đường 30/4 qua Tuấn. Chỉ sau 1 tuần đã tìm được khách thuê chuỗi cửa hàng uy tín, hợp đồng rõ ràng chặt chẽ. Rất chuyên nghiệp và đáng tin cậy!"
+            </p>
+          </div>
+          <div class="mt-6 pt-4 border-t border-slate-200/80 flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-full bg-navy-800 text-amber-400 font-display font-bold flex items-center justify-center shrink-0">
+              VH
+            </div>
+            <div>
+              <h4 class="font-display font-bold text-sm text-navy-900">Bác Nguyễn Văn Hùng</h4>
+              <p class="text-xs text-slate-500">Chủ sở hữu Shophouse • Quận Ninh Kiều</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       5. KHU VỰC LIÊN HỆ & ĐẶT LỊCH TƯ VẤN (CONTACT SECTION)
+       ===================================================================== -->
+  <section id="contact" class="py-16 sm:py-20 bg-slate-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="bg-navy-900 rounded-3xl overflow-hidden shadow-2xl border border-slate-800">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          
+          <!-- Cột thông tin liên hệ môi giới -->
+          <div class="lg:col-span-5 p-7 sm:p-10 bg-gradient-to-br from-navy-900 via-navy-800 to-navy-900 text-white flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800">
+            <div>
+              <span class="inline-block text-xs font-bold uppercase tracking-widest text-amber-400 mb-2">
+                Kết nối trực tiếp 24/7
+              </span>
+              <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-white">
+                Tư Vấn Mua Bán &amp; Ký Gửi Bất Động Sản
+              </h2>
+              <p class="mt-3 text-slate-300 text-sm leading-relaxed">
+                Để lại thông tin nhu cầu của bạn, tôi sẽ chủ động liên hệ tư vấn danh sách sản phẩm phù hợp nhất hoặc hỗ trợ định giá ký gửi miễn phí.
+              </p>
+
+              <div class="mt-8 space-y-5">
+                <div class="flex items-start gap-4">
+                  <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                    <i class="fa-solid fa-phone-volume"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs text-slate-400">Hotline / Zalo trực tiếp</p>
+                    <a href="tel:0909888666" class="text-base font-bold text-white hover:text-amber-400 transition-colors">
+                      0909 888 666
+                    </a>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                  <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                    <i class="fa-solid fa-envelope"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs text-slate-400">Email công việc</p>
+                    <a href="mailto:minhtuan.bds@gmail.com" class="text-base font-bold text-white hover:text-amber-400 transition-colors">
+                      minhtuan.bds@gmail.com
+                    </a>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                  <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                    <i class="fa-solid fa-building"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs text-slate-400">Văn phòng giao dịch</p>
+                    <p class="text-sm font-medium text-white">
+                      Số 128 Đường 3/2, Phường Xuân Khánh, Quận Ninh Kiều, TP. Cần Thơ
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                  <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                    <i class="fa-solid fa-clock"></i>
+                  </div>
+                  <div>
+                    <p class="text-xs text-slate-400">Thời gian làm việc</p>
+                    <p class="text-sm font-medium text-white">
+                      07:30 – 21:00 (Tất cả các ngày trong tuần, kể cả Thứ 7 &amp; CN)
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-slate-800 flex items-center gap-3">
+              <button onclick="downloadVCard()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-400 border border-slate-700 transition-all">
+                <i class="fa-solid fa-download"></i>
+                <span>Tải danh thiếp vCard</span>
+              </button>
+              <button onclick="openQrModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 transition-all">
+                <i class="fa-solid fa-qrcode"></i>
+                <span>Hiện mã QR</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Cột Form gửi yêu cầu -->
+          <div class="lg:col-span-7 p-7 sm:p-10 bg-white">
+            <h3 class="font-display font-bold text-xl sm:text-2xl text-navy-900">
+              Gửi Yêu Cầu Tư Vấn Nhanh
+            </h3>
+            <p class="text-slate-500 text-sm mt-1">
+              Thông tin của bạn được bảo mật tuyệt đối và không chia sẻ cho bên thứ ba.
+            </p>
+
+            <form id="contact-form" onsubmit="handleContactSubmit(event)" class="mt-6 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="contact-name" class="block text-xs font-semibold text-navy-900 uppercase tracking-wider mb-1.5">
+                    Họ và tên <span class="text-red-500">*</span>
+                  </label>
+                  <input 
+                    type="text" 
+                    id="contact-name" 
+                    required 
+                    placeholder="VD: Nguyễn Văn An"
+                    class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label for="contact-phone" class="block text-xs font-semibold text-navy-900 uppercase tracking-wider mb-1.5">
+                    Số điện thoại / Zalo <span class="text-red-500">*</span>
+                  </label>
+                  <input 
+                    type="tel" 
+                    id="contact-phone" 
+                    required 
+                    placeholder="VD: 0912 345 678"
+                    class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="contact-need" class="block text-xs font-semibold text-navy-900 uppercase tracking-wider mb-1.5">
+                    Nhu cầu của bạn
+                  </label>
+                  <select id="contact-need" class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500">
+                    <option value="Mua bất động sản để ở / đầu tư">Mua bất động sản để ở / đầu tư</option>
+                    <option value="Thuê nhà phố / căn hộ / mặt bằng">Thuê nhà phố / căn hộ / mặt bằng</option>
+                    <option value="Ký gửi bán / cho thuê nhà đất">Ký gửi bán / cho thuê nhà đất</option>
+                    <option value="Tư vấn pháp lý & kiểm tra quy hoạch">Tư vấn pháp lý &amp; kiểm tra quy hoạch</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="contact-budget" class="block text-xs font-semibold text-navy-900 uppercase tracking-wider mb-1.5">
+                    Khu vực / Tầm tài chính
+                  </label>
+                  <input 
+                    type="text" 
+                    id="contact-budget" 
+                    placeholder="VD: Ninh Kiều, tầm 3 - 5 Tỷ"
+                    class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label for="contact-note" class="block text-xs font-semibold text-navy-900 uppercase tracking-wider mb-1.5">
+                  Ghi chú chi tiết
+                </label>
+                <textarea 
+                  id="contact-note" 
+                  rows="3" 
+                  placeholder="Nhập tiêu chí diện tích, hướng nhà, số phòng ngủ hoặc thời gian thuận tiện để nhận cuộc gọi..."
+                  class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                ></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-3.5 px-6 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-amber-600/25 transition-all flex items-center justify-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Gửi thông tin nhận tư vấn ngay</span>
+              </button>
+            </form>
+
+            <!-- Thông báo gửi thành công -->
+            <div id="contact-success" class="hidden mt-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-start gap-3">
+              <i class="fa-solid fa-circle-check text-emerald-600 text-lg mt-0.5"></i>
+              <div>
+                <p class="font-bold">Đã gửi yêu cầu tư vấn thành công!</p>
+                <p class="mt-0.5 text-emerald-700">Cảm ơn bạn đã liên hệ. Chuyên viên Nguyễn Minh Tuấn sẽ gọi lại cho bạn trong vòng 5–10 phút.</p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       FOOTER
+       ===================================================================== -->
+  <footer class="bg-navy-950 text-slate-400 py-10 border-t border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-amber-600 text-white font-display font-bold flex items-center justify-center text-xs">MT</span>
+        <span>&copy; 2026 <strong class="text-white">Nguyễn Minh Tuấn Realty</strong>. Tất cả quyền được bảo lưu.</span>
+      </div>
+      <div class="flex items-center gap-6">
+        <a href="#profile" class="hover:text-amber-400 transition-colors">Hồ sơ</a>
+        <a href="#listings" class="hover:text-amber-400 transition-colors">Tin đăng</a>
+        <a href="#testimonials" class="hover:text-amber-400 transition-colors">Đánh giá</a>
+        <a href="#contact" class="hover:text-amber-400 transition-colors">Liên hệ</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       NÚT CHAT NHANH NỔI Ở GÓC MÀN HÌNH (FLOATING QUICK ACTION)
+       ===================================================================== -->
+  <div class="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
+    <button onclick="openQrModal()" aria-label="Chat Zalo nhanh" class="group flex items-center gap-2.5 px-4 py-3 rounded-full bg-sky-600 hover:bg-sky-500 text-white shadow-xl shadow-sky-900/30 transition-all hover:scale-105">
+      <span class="w-6 h-6 rounded-full bg-white text-sky-600 font-extrabold text-[11px] flex items-center justify-center">Zalo</span>
+      <span class="text-xs sm:text-sm font-bold pr-1">Chat Zalo</span>
+    </button>
+
+    <a href="tel:0909888666" aria-label="Gọi điện thoại ngay" class="flex items-center gap-2.5 px-4 py-3 rounded-full bg-amber-600 hover:bg-amber-500 text-white shadow-xl shadow-amber-900/30 transition-all hover:scale-105">
+      <i class="fa-solid fa-phone-volume animate-bounce"></i>
+      <span class="text-xs sm:text-sm font-bold pr-1">0909 888 666</span>
+    </a>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: CHI TIẾT BẤT ĐỘNG SẢN & ĐẶT LỊCH XEM NHÀ
+       ===================================================================== -->
+  <div id="property-modal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] overflow-y-auto custom-scroll shadow-2xl border border-slate-200 animate-modal relative">
+      
+      <!-- Nút đóng Modal -->
+      <button onclick="closePropertyModal()" aria-label="Đóng cửa sổ" class="sticky top-4 float-right mr-4 mt-4 z-20 w-10 h-10 rounded-full bg-navy-900/80 hover:bg-navy-900 text-white flex items-center justify-center shadow-lg transition-all">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div id="property-modal-content">
+        <!-- Nội dung chi tiết bất động sản được đổ động bằng JavaScript -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: ĐĂNG TIN MẪU TRẢI NGHIỆM (+ ĐĂNG TIN MẪU)
+       ===================================================================== -->
+  <div id="add-listing-modal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto custom-scroll shadow-2xl border border-slate-200 p-6 sm:p-8 animate-modal">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Chế độ trải nghiệm</span>
+          <h3 class="font-display font-bold text-xl sm:text-2xl text-navy-900">Thêm Tin Đăng Bất Động Sản Mới</h3>
+        </div>
+        <button onclick="closeAddListingModal()" aria-label="Đóng" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="add-listing-form" onsubmit="handleAddListing(event)" class="mt-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Tiêu đề tin đăng <span class="text-red-500">*</span></label>
+          <input type="text" id="new-title" required placeholder="VD: Nhà phố 1 trệt 2 lầu KDC Hưng Phú, Cái Răng" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Nhu cầu giao dịch</label>
+            <select id="new-tx" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:outline-none focus:border-amber-500">
+              <option value="sale">Mua bán (Đang bán)</option>
+              <option value="rent">Cho thuê</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Loại hình BĐS</label>
+            <select id="new-category" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:outline-none focus:border-amber-500">
+              <option value="Nhà phố">Nhà phố</option>
+              <option value="Căn hộ">Căn hộ</option>
+              <option value="Biệt thự">Biệt thự</option>
+              <option value="Đất nền">Đất nền</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Mức giá hiển thị <span class="text-red-500">*</span></label>
+            <input type="text" id="new-price-text" required placeholder="VD: 5,2 Tỷ hoặc 14 Triệu/tháng" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Giá quy đổi (Triệu VNĐ để sắp xếp)</label>
+            <input type="number" id="new-price-num" required value="5200" min="1" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Địa chỉ bất động sản <span class="text-red-500">*</span></label>
+          <input type="text" id="new-address" required placeholder="VD: Đường số 5, KDC Hưng Phú 1, Quận Cái Răng, Cần Thơ" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Diện tích (m²)</label>
+            <input type="number" id="new-area" required value="90" min="10" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Phòng ngủ</label>
+            <input type="number" id="new-beds" required value="3" min="0" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Phòng WC</label>
+            <input type="number" id="new-baths" required value="3" min="0" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Tình trạng pháp lý</label>
+            <input type="text" id="new-legal" value="Sổ hồng riêng, sang tên ngay" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Chọn ảnh mẫu minh họa</label>
+            <select id="new-image" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500">
+              <option value="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80">Nhà phố hiện đại sang trọng</option>
+              <option value="https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80">Căn hộ cao cấp nội thất đẹp</option>
+              <option value="https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=900&q=80">Biệt thự sân vườn cao cấp</option>
+              <option value="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80">Đất nền khu đô thị quy hoạch</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-navy-900 uppercase mb-1">Mô tả chi tiết</label>
+          <textarea id="new-desc" rows="3" placeholder="Mô tả vị trí, kết cấu, tiện ích xung quanh..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-amber-500">Vị trí đẹp, đường rộng xe hơi tránh nhau thoải mái, khu dân cư an ninh, gần trường học, siêu thị và trung tâm hành chính.</textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeAddListingModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">
+            Hủy bỏ
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold shadow-md">
+            Đăng tin lên danh sách
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: MÃ QR LIÊN HỆ ZALO & DANH THIẾP SỐ
+       ===================================================================== -->
+  <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-navy-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center shadow-2xl border border-slate-200 animate-modal relative">
+      <button onclick="closeQrModal()" aria-label="Đóng mã QR" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto text-xl font-bold mb-3">
+        <i class="fa-solid fa-qrcode"></i>
+      </div>
+      <h3 class="font-display font-bold text-xl text-navy-900">Kết Nối Zalo &amp; Danh Bạ</h3>
+      <p class="text-slate-500 text-xs sm:text-sm mt-1">
+        Quét mã QR bằng Zalo hoặc camera điện thoại để lưu thông tin <strong class="text-navy-900">Nguyễn Minh Tuấn</strong>
+      </p>
+
+      <!-- Mã QR Vector sắc nét (SVG) -->
+      <div class="my-5 p-4 bg-slate-50 rounded-2xl border border-slate-200 inline-block">
+        <svg class="w-44 h-44 mx-auto text-navy-900" viewBox="0 0 120 120" fill="currentColor" aria-label="Mã QR liên hệ Nguyễn Minh Tuấn">
+          <!-- Góc định vị trên trái -->
+          <path d="M10 10h30v30H10V10zm6 6v18h18V16H16zm5 5h8v8h-8v-8z"/>
+          <!-- Góc định vị trên phải -->
+          <path d="M80 10h30v30H80V10zm6 6v18h18V16H86zm5 5h8v8h-8v-8z"/>
+          <!-- Góc định vị dưới trái -->
+          <path d="M10 80h30v30H10V80zm6 6v18h18V86H16zm5 5h8v8h-8v-8z"/>
+          <!-- Dữ liệu mã hóa trang trí chuẩn QR -->
+          <rect x="48" y="12" width="6" height="6"/>
+          <rect x="60" y="12" width="12" height="6"/>
+          <rect x="48" y="24" width="12" height="6"/>
+          <rect x="66" y="30" width="6" height="12"/>
+          <rect x="12" y="48" width="12" height="6"/>
+          <rect x="30" y="48" width="6" height="12"/>
+          <rect x="12" y="60" width="6" height="12"/>
+          <rect x="24" y="66" width="18" height="6"/>
+          <!-- Logo trung tâm MT -->
+          <rect x="46" y="46" width="28" height="28" rx="6" fill="#D97706"/>
+          <text x="60" y="64" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="bold" font-family="sans-serif">MT</text>
+          <!-- Dữ liệu góc dưới phải -->
+          <rect x="80" y="48" width="12" height="6"/>
+          <rect x="98" y="48" width="12" height="6"/>
+          <rect x="80" y="60" width="6" height="12"/>
+          <rect x="92" y="66" width="18" height="6"/>
+          <rect x="48" y="80" width="6" height="12"/>
+          <rect x="60" y="86" width="12" height="6"/>
+          <rect x="48" y="98" width="18" height="6"/>
+          <rect x="80" y="80" width="12" height="12"/>
+          <rect x="98" y="80" width="12" height="6"/>
+          <rect x="80" y="98" width="6" height="12"/>
+          <rect x="92" y="92" width="18" height="18"/>
+        </svg>
+      </div>
+
+      <div class="bg-slate-100 rounded-xl p-3 flex items-center justify-between gap-2 text-sm">
+        <span class="font-bold text-navy-900 pl-2">SĐT / Zalo: 0909 888 666</span>
+        <button onclick="copyPhoneNumber()" class="px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold transition-all">
+          Sao chép SĐT
+        </button>
+      </div>
+
+      <div class="mt-4 grid grid-cols-2 gap-2.5">
+        <button onclick="downloadVCard()" class="py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition-all">
+          <i class="fa-solid fa-address-card mr-1"></i> Lưu vCard
+        </button>
+        <a href="tel:0909888666" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-all">
+          <i class="fa-solid fa-phone mr-1"></i> Gọi ngay
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       THÔNG BÁO TOAST NỔI (NOTIFICATION TOAST)
+       ===================================================================== -->
+  <div id="toast-banner" class="hidden fixed top-24 right-5 z-50 max-w-sm bg-navy-900 text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 animate-modal">
+    <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+      <i class="fa-solid fa-circle-check"></i>
+    </div>
+    <p id="toast-message" class="text-xs sm:text-sm font-medium leading-snug"></p>
+  </div>
+
+  <!-- =====================================================================
+       JAVASCRIPT ĐIỀU KHIỂN DỮ LIỆU & TƯƠNG TÁC
+       ===================================================================== -->
+  <script>
+    // Dữ liệu 6 tin đăng bất động sản mẫu chuẩn thị trường Việt Nam
+    let properties = [
+      {
+        id: 1,
+        title: "Nhà phố 1 trệt 2 lầu KDC Hồng Loan, Cái Răng, Cần Thơ",
+        txType: "sale", // sale: Mua bán | rent: Cho thuê
+        category: "Nhà phố",
+        featured: true,
+        priceText: "4,65 Tỷ",
+        priceValue: 4650, // Quy đổi triệu VNĐ để sắp xếp
+        address: "Đường số 12, KDC Hồng Loan, Quận Cái Răng, TP. Cần Thơ",
+        area: 95,
+        beds: 3,
+        baths: 3,
+        legal: "Sổ hồng riêng",
+        direction: "Đông Nam",
+        image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
+        description: "Nhà phố xây dựng kiên cố 1 trệt 2 lầu sân thượng thoáng mát, thiết kế hiện đại tối ưu ánh sáng tự nhiên. Trục đường nội bộ rộng 15m có vỉa hè cây xanh, cách bến xe Trung tâm Cần Thơ và siêu thị GO! chỉ 5 phút di chuyển. Hỗ trợ vay ngân hàng tối đa 70%.",
+        amenities: ["Đường nhựa 15m", "Gần trường học & công viên", "Sân đậu ô tô trong nhà", "Hỗ trợ vay ngân hàng 70%"]
+      },
+      {
+        id: 2,
+        title: "Căn hộ cao cấp Cara River Park view trực diện sông Hậu",
+        txType: "sale",
+        category: "Căn hộ",
+        featured: true,
+        priceText: "2,85 Tỷ",
+        priceValue: 2850,
+        address: "KDC Hưng Phú 1, Phường Hưng Phú, Quận Cái Răng, TP. Cần Thơ",
+        area: 72,
+        beds: 2,
+        baths: 2,
+        legal: "Hợp đồng mua bán chuẩn",
+        direction: "Đông Bắc",
+        image: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80",
+        description: "Căn hộ 2 phòng ngủ tầng trung thoáng đãng, ban công rộng đón gió sông Hậu mát mẻ quanh năm. Bàn giao nội thất cơ bản cao cấp chuẩn châu Âu, tích hợp hồ bơi tràn bờ, phòng gym và công viên nội khu khép kín an ninh 24/7.",
+        amenities: ["Hồ bơi tràn bờ", "An ninh thẻ từ 3 lớp", "View sông Hậu vĩnh viễn", "Thanh toán linh hoạt"]
+      },
+      {
+        id: 3,
+        title: "Biệt thự đơn lập sân vườn KDC Nam Long, Cần Thơ",
+        txType: "sale",
+        category: "Biệt thự",
+        featured: false,
+        priceText: "11,5 Tỷ",
+        priceValue: 11500,
+        address: "Đường Trần Hoàng Na nối dài, KDC Nam Long, Cái Răng, Cần Thơ",
+        area: 240,
+        beds: 4,
+        baths: 5,
+        legal: "Sổ hồng hoàn công",
+        direction: "Tây Nam",
+        image: "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=900&q=80",
+        description: "Biệt thự đơn lập đẳng cấp tọa lạc tại khu dân cư kiểu mẫu Nam Long đáng sống bậc nhất Cần Thơ. Khuôn viên sân vườn rộng rãi có tiểu cảnh hồ cá Koi, gara 2 ô tô, nội thất gỗ tự nhiên sang trọng để lại toàn bộ cho khách thiện chí.",
+        amenities: ["Khu compound an ninh", "Sân vườn & hồ cá Koi", "Tặng full nội thất gỗ", "Gần hồ cảnh quan Nam Long"]
+      },
+      {
+        id: 4,
+        title: "Căn hộ dịch vụ Full nội thất cao cấp gần Bến Ninh Kiều",
+        txType: "rent",
+        category: "Căn hộ",
+        featured: false,
+        priceText: "12 Triệu/tháng",
+        priceValue: 12,
+        address: "Đường Hai Bà Trưng, Phường Tân An, Quận Ninh Kiều, TP. Cần Thơ",
+        area: 55,
+        beds: 1,
+        baths: 1,
+        legal: "Hợp đồng chính chủ",
+        direction: "Đông Nam",
+        image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80",
+        description: "Căn hộ dịch vụ thiết kế phong cách Bắc Âu tinh tế, trang bị đầy đủ máy lạnh Inverter, máy giặt riêng, bếp từ và Smart TV. Chỉ cách Bến Ninh Kiều và phố đi bộ 300m, cực kỳ phù hợp cho chuyên gia nước ngoài hoặc quản lý cấp cao.",
+        amenities: ["Full nội thất cao cấp", "Dọn phòng 2 lần/tuần", "Thang máy & hầm xe", "Cách Bến Ninh Kiều 300m"]
+      },
+      {
+        id: 5,
+        title: "Nhà phố thương mại (Shophouse) mặt tiền đường 30/4, Ninh Kiều",
+        txType: "rent",
+        category: "Nhà phố",
+        featured: true,
+        priceText: "35 Triệu/tháng",
+        priceValue: 35,
+        address: "Mặt tiền Đường 30/4, Phường Xuân Khánh, Quận Ninh Kiều, Cần Thơ",
+        area: 120,
+        beds: 3,
+        baths: 4,
+        legal: "Pháp lý đầy đủ, xuất HĐ",
+        direction: "Tây Bắc",
+        image: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80",
+        description: "Mặt bằng kinh doanh vị trí kim cương trên tuyến đường sầm uất nhất trung tâm Quận Ninh Kiều, gần Vincom Xuân Khánh và Đại học Cần Thơ. Kết cấu 1 trệt 3 lầu suốt, vỉa hè rộng 6m thuận tiện mở showroom, ngân hàng, spa hoặc văn phòng đại diện.",
+        amenities: ["Mặt tiền tuyến phố chính", "Vỉa hè rộng 6m", "Hợp đồng dài hạn 3-5 năm", "Khu vực sầm uất ngày đêm"]
+      },
+      {
+        id: 6,
+        title: "Lô đất nền trục chính KDC Hoàng Quân, Cái Răng",
+        txType: "sale",
+        category: "Đất nền",
+        featured: false,
+        priceText: "2,15 Tỷ",
+        priceValue: 2150,
+        address: "Trục đường số 3, KDC Hoàng Quân, Phường Thường Thạnh, Cái Răng",
+        area: 100,
+        beds: 0,
+        baths: 0,
+        legal: "Sổ hồng riêng - Thổ cư 100%",
+        direction: "Đông",
+        image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80",
+        description: "Nền đất đẹp vuông vức ngang 5m dài 20m, không dính cống trụ điện, hạ tầng điện âm nước máy hoàn chỉnh, xây dựng được ngay. Nằm liền kề Đại học Tây Đô và cụm trường cao đẳng, tiềm năng tăng giá và khai thác phòng trọ cao.",
+        amenities: ["Thổ cư 100% xây tự do", "Không vướng cống/trụ điện", "Lộ giới 19m thông thoáng", "Liền kề Đại học Tây Đô"]
+      }
+    ];
+
+    // Trạng thái bộ lọc hiện tại
+    let currentTxFilter = "all";
+
+    /**
+     * Hiển thị thông báo Toast góc màn hình (thay thế hoàn toàn alert)
+     */
+    function showToast(message) {
+      const toast = document.getElementById("toast-banner");
+      const toastMsg = document.getElementById("toast-message");
+      toastMsg.textContent = message;
+      toast.classList.remove("hidden");
+
+      clearTimeout(window.toastTimer);
+      window.toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 4000);
+    }
+
+    /**
+     * Chuẩn hóa chuỗi tiếng Việt không dấu để tìm kiếm chính xác hơn
+     */
+    function removeVietnameseTones(str) {
+      return str
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase();
+    }
+
+    /**
+     * Cập nhật tab bộ lọc Mua bán / Cho thuê
+     */
+    function setTransactionFilter(tx) {
+      currentTxFilter = tx;
+      document.querySelectorAll(".tx-btn").forEach((btn) => {
+        if (btn.dataset.tx === tx) {
+          btn.className = "tx-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-navy-900 text-white shadow-sm";
+        } else {
+          btn.className = "tx-btn flex-1 py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-navy-900";
+        }
+      });
+      applyFilters();
+    }
+
+    /**
+     * Đặt lại toàn bộ bộ lọc về mặc định
+     */
+    function resetFilters() {
+      document.getElementById("search-input").value = "";
+      document.getElementById("category-select").value = "all";
+      document.getElementById("sort-select").value = "newest";
+      setTransactionFilter("all");
+    }
+
+    /**
+     * Áp dụng lọc & sắp xếp danh sách bất động sản
+     */
+    function applyFilters() {
+      const keyword = removeVietnameseTones(document.getElementById("search-input").value.trim());
+      const category = document.getElementById("category-select").value;
+      const sortBy = document.getElementById("sort-select").value;
+
+      let filtered = properties.filter((item) => {
+        const matchTx = currentTxFilter === "all" || item.txType === currentTxFilter;
+        const matchCat = category === "all" || item.category === category;
+        const searchableText = removeVietnameseTones(`${item.title} ${item.address} ${item.category}`);
+        const matchKeyword = !keyword || searchableText.includes(keyword);
+        return matchTx && matchCat && matchKeyword;
+      });
+
+      // Sắp xếp danh sách
+      if (sortBy === "price-asc") {
+        filtered.sort((a, b) => a.priceValue - b.priceValue);
+      } else if (sortBy === "price-desc") {
+        filtered.sort((a, b) => b.priceValue - a.priceValue);
+      } else if (sortBy === "area-desc") {
+        filtered.sort((a, b) => b.area - a.area);
+      } else {
+        filtered.sort((a, b) => b.id - a.id);
+      }
+
+      renderListings(filtered);
+    }
+
+    /**
+     * Render danh sách thẻ bất động sản ra lưới giao diện
+     */
+    function renderListings(list) {
+      const grid = document.getElementById("listings-grid");
+      const emptyState = document.getElementById("empty-state");
+      const countEl = document.getElementById("listing-count");
+
+      countEl.textContent = list.length;
+
+      if (list.length === 0) {
+        grid.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+
+      grid.innerHTML = list
+        .map((item) => {
+          const statusBadge =
+            item.txType === "sale"
+              ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-sm">Đang bán</span>`
+              : `<span class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold shadow-sm">Cho thuê</span>`;
+
+          const featuredBadge = item.featured
+            ? `<span class="px-2.5 py-1 rounded-lg bg-amber-500 text-navy-950 text-xs font-extrabold shadow-sm"><i class="fa-solid fa-fire mr-1"></i>Nổi bật</span>`
+            : "";
+
+          return `
+            <article onclick="openPropertyModal(${item.id})" class="group bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col justify-between">
+              <div>
+                <!-- Hình ảnh bất động sản -->
+                <div class="relative aspect-[16/10] overflow-hidden bg-slate-200">
+                  <img 
+                    src="${item.image}" 
+                    alt="${item.title}"
+                    onerror="this.onerror=null;this.src='https://placehold.co/800x500/1E293B/F8FAFC?text=Bat+Dong+San+Minh+Tuan';"
+                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div class="absolute inset-0 bg-gradient-to-t from-navy-900/70 via-transparent to-transparent"></div>
+
+                  <!-- Nhãn trạng thái góc trên -->
+                  <div class="absolute top-3 left-3 flex items-center gap-2">
+                    ${statusBadge}
+                    ${featuredBadge}
+                  </div>
+
+                  <!-- Loại hình góc trên phải -->
+                  <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-navy-900/80 backdrop-blur-sm text-white text-xs font-medium">
+                    ${item.category}
+                  </span>
+
+                  <!-- Giá & Pháp lý góc dưới ảnh -->
+                  <div class="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+                    <span class="font-display font-extrabold text-xl text-white drop-shadow">
+                      ${item.priceText}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md bg-white/95 text-navy-900 text-[11px] font-semibold">
+                      ${item.legal}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Nội dung thông tin -->
+                <div class="p-5">
+                  <h3 class="font-display font-bold text-base sm:text-lg text-navy-900 group-hover:text-amber-600 transition-colors line-clamp-2 leading-snug">
+                    ${item.title}
+                  </h3>
+
+                  <p class="mt-2 text-xs sm:text-sm text-slate-500 flex items-start gap-1.5 line-clamp-1">
+                    <i class="fa-solid fa-location-dot text-amber-600 mt-0.5 shrink-0"></i>
+                    <span>${item.address}</span>
+                  </p>
+
+                  <!-- Thông số kỹ thuật -->
+                  <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-3 gap-2 text-xs text-slate-600">
+                    <div class="flex items-center gap-1.5 bg-slate-50 px-2.5 py-2 rounded-xl">
+                      <i class="fa-solid fa-ruler-combined text-amber-600"></i>
+                      <span class="font-semibold text-navy-900">${item.area} m²</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-slate-50 px-2.5 py-2 rounded-xl">
+                      <i class="fa-solid fa-bed text-amber-600"></i>
+                      <span class="font-semibold text-navy-900">${item.beds > 0 ? item.beds + " PN" : "Đất trống"}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-slate-50 px-2.5 py-2 rounded-xl">
+                      <i class="fa-solid fa-bath text-amber-600"></i>
+                      <span class="font-semibold text-navy-900">${item.baths > 0 ? item.baths + " WC" : item.direction}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Chân thẻ -->
+              <div class="px-5 py-3.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs font-semibold">
+                <span class="text-slate-500">Hướng: <strong class="text-navy-900">${item.direction}</strong></span>
+                <span class="text-amber-600 group-hover:translate-x-1 transition-transform inline-flex items-center gap-1">
+                  Xem chi tiết <i class="fa-solid fa-arrow-right"></i>
+                </span>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    /**
+     * Mở Modal Chi tiết Bất động sản & Form Đặt lịch xem nhà
+     */
+    function openPropertyModal(id) {
+      const item = properties.find((p) => p.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById("property-modal");
+      const content = document.getElementById("property-modal-content");
+
+      const statusLabel = item.txType === "sale" ? "Đang bán" : "Cho thuê";
+      const statusColor = item.txType === "sale" ? "bg-emerald-600" : "bg-sky-600";
+
+      const amenitiesHtml = item.amenities
+        .map(
+          (am) => `
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/70 text-xs font-medium">
+            <i class="fa-solid fa-check text-amber-600"></i> ${am}
+          </span>
+        `
+        )
+        .join("");
+
+      content.innerHTML = `
+        <div class="clear-both">
+          <!-- Ảnh lớn -->
+          <div class="relative h-64 sm:h-80 w-full bg-slate-900">
+            <img 
+              src="${item.image}" 
+              alt="${item.title}"
+              onerror="this.onerror=null;this.src='https://placehold.co/900x450/1E293B/F8FAFC?text=Chi+Tiet+Bat+Dong+San';"
+              class="w-full h-full object-cover"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-navy-900/90 via-navy-900/20 to-transparent"></div>
+            <div class="absolute bottom-5 left-6 right-6 text-white">
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="px-3 py-1 rounded-lg ${statusColor} text-white text-xs font-bold">${statusLabel}</span>
+                <span class="px-3 py-1 rounded-lg bg-white/20 backdrop-blur-md text-white text-xs font-semibold">${item.category}</span>
+                <span class="px-3 py-1 rounded-lg bg-amber-500 text-navy-950 text-xs font-bold">${item.legal}</span>
+              </div>
+              <h2 class="font-display font-extrabold text-xl sm:text-2xl leading-snug">${item.title}</h2>
+              <p class="text-slate-200 text-xs sm:text-sm mt-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-location-dot text-amber-400"></i> ${item.address}
+              </p>
+            </div>
+          </div>
+
+          <div class="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Cột thông tin mô tả -->
+            <div class="lg:col-span-7 space-y-6">
+              <div class="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div>
+                  <span class="text-xs text-slate-500 block">Mức giá chào</span>
+                  <span class="font-display font-extrabold text-2xl sm:text-3xl text-amber-600">${item.priceText}</span>
+                </div>
+                <div class="flex items-center gap-4 text-sm">
+                  <div class="text-center px-3 py-1.5 bg-white rounded-xl border border-slate-200">
+                    <span class="block text-xs text-slate-400">Diện tích</span>
+                    <strong class="text-navy-900">${item.area} m²</strong>
+                  </div>
+                  ${
+                    item.beds > 0
+                      ? `<div class="text-center px-3 py-1.5 bg-white rounded-xl border border-slate-200">
+                          <span class="block text-xs text-slate-400">Phòng ngủ</span>
+                          <strong class="text-navy-900">${item.beds} PN</strong>
+                        </div>`
+                      : ""
+                  }
+                  <div class="text-center px-3 py-1.5 bg-white rounded-xl border border-slate-200">
+                    <span class="block text-xs text-slate-400">Hướng</span>
+                    <strong class="text-navy-900">${item.direction}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 class="font-display font-bold text-base text-navy-900 mb-2">Mô tả chi tiết bất động sản</h4>
+                <p class="text-slate-600 text-sm leading-relaxed">${item.description}</p>
+              </div>
+
+              <div>
+                <h4 class="font-display font-bold text-base text-navy-900 mb-2.5">Tiện ích &amp; Ưu điểm nổi bật</h4>
+                <div class="flex flex-wrap gap-2">
+                  ${amenitiesHtml}
+                </div>
+              </div>
+            </div>
+
+            <!-- Cột Form đặt lịch xem thực tế -->
+            <div class="lg:col-span-5">
+              <div class="bg-navy-900 text-white rounded-2xl p-5 sm:p-6 border border-slate-800">
+                <div class="flex items-center gap-3 pb-4 border-b border-slate-800">
+                  <img 
+                    src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=200&q=80" 
+                    alt="Nguyễn Minh Tuấn"
+                    onerror="this.onerror=null;this.src='https://placehold.co/100x100/D97706/FFFFFF?text=MT';"
+                    class="w-12 h-12 rounded-full object-cover object-top border-2 border-amber-500"
+                  />
+                  <div>
+                    <p class="text-xs text-amber-400 font-semibold">Phụ trách sản phẩm</p>
+                    <h4 class="font-display font-bold text-base">Nguyễn Minh Tuấn</h4>
+                    <p class="text-xs text-slate-400">Hotline: 0909 888 666</p>
+                  </div>
+                </div>
+
+                <form onsubmit="handleScheduleVisit(event, '${item.title.replace(/'/g, "\\'")}')" class="mt-4 space-y-3">
+                  <p class="text-xs font-bold uppercase tracking-wider text-amber-400">Đặt lịch đi xem thực tế</p>
+                  <input type="text" required placeholder="Họ tên của bạn *" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500" />
+                  <input type="tel" required placeholder="Số điện thoại / Zalo *" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500" />
+                  <input type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm text-slate-200 focus:outline-none focus:border-amber-500" />
+                  <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm shadow-lg transition-all">
+                    <i class="fa-solid fa-calendar-check mr-1.5"></i> Xác nhận đặt lịch xem
+                  </button>
+                </form>
+
+                <div class="mt-3 pt-3 border-t border-slate-800 grid grid-cols-2 gap-2">
+                  <a href="tel:0909888666" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-center text-xs font-semibold text-white">
+                    <i class="fa-solid fa-phone text-amber-400 mr-1"></i> Gọi ngay
+                  </a>
+                  <button onclick="closePropertyModal(); openQrModal();" class="py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-center text-xs font-semibold text-white">
+                    <i class="fa-solid fa-comment-dots mr-1"></i> Chat Zalo
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      modal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closePropertyModal() {
+      document.getElementById("property-modal").classList.add("hidden");
+      document.body.style.overflow = "";
+    }
+
+    function handleScheduleVisit(e, propertyTitle) {
+      e.preventDefault();
+      closePropertyModal();
+      showToast(`Đã đặt lịch xem "${propertyTitle}". Tuấn sẽ gọi xác nhận ngay!`);
+    }
+
+    /**
+     * Điều khiển Modal Đăng tin mẫu
+     */
+    function openAddListingModal() {
+      document.getElementById("add-listing-modal").classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeAddListingModal() {
+      document.getElementById("add-listing-modal").classList.add("hidden");
+      document.body.style.overflow = "";
+    }
+
+    function handleAddListing(e) {
+      e.preventDefault();
+
+      const newListing = {
+        id: Date.now(),
+        title: document.getElementById("new-title").value.trim(),
+        txType: document.getElementById("new-tx").value,
+        category: document.getElementById("new-category").value,
+        featured: true,
+        priceText: document.getElementById("new-price-text").value.trim(),
+        priceValue: Number(document.getElementById("new-price-num").value) || 1000,
+        address: document.getElementById("new-address").value.trim(),
+        area: Number(document.getElementById("new-area").value) || 80,
+        beds: Number(document.getElementById("new-beds").value) || 0,
+        baths: Number(document.getElementById("new-baths").value) || 0,
+        legal: document.getElementById("new-legal").value.trim() || "Sổ hồng riêng",
+        direction: "Đông Nam",
+        image: document.getElementById("new-image").value,
+        description: document.getElementById("new-desc").value.trim(),
+        amenities: ["Tin mới cập nhật", "Pháp lý minh bạch", "Hỗ trợ xem nhà 24/7"]
+      };
+
+      properties.unshift(newListing);
+      closeAddListingModal();
+      document.getElementById("add-listing-form").reset();
+      applyFilters();
+      showToast("Đã thêm tin đăng mới vào danh sách hiển thị!");
+    }
+
+    /**
+     * Điều khiển Modal Mã QR & Sao chép SĐT
+     */
+    function openQrModal() {
+      document.getElementById("qr-modal").classList.remove("hidden");
+    }
+
+    function closeQrModal() {
+      document.getElementById("qr-modal").classList.add("hidden");
+    }
+
+    function copyPhoneNumber() {
+      const phone = "0909888666";
+      const tempInput = document.createElement("textarea");
+      tempInput.value = phone;
+      tempInput.style.position = "fixed";
+      tempInput.style.opacity = "0";
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand("copy");
+        showToast("Đã sao chép số Zalo / Hotline: 0909 888 666");
+      } catch (err) {
+        showToast("Số Zalo liên hệ: 0909 888 666");
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    /**
+     * Tạo và tải xuống file danh thiếp điện tử (.vcf) thực tế
+     */
+    function downloadVCard() {
+      const vcardContent = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        "N:Nguyễn;Minh Tuấn;;;",
+        "FN:Nguyễn Minh Tuấn - Tư vấn BĐS Cao cấp",
+        "ORG:Minh Tuấn Realty",
+        "TITLE:Chuyên viên Tư vấn Bất động sản Cao cấp",
+        "TEL;TYPE=CELL,VOICE:0909888666",
+        "EMAIL;TYPE=PREF,INTERNET:minhtuan.bds@gmail.com",
+        "ADR;TYPE=WORK:;;Số 128 Đường 3/2, P. Xuân Khánh;Quận Ninh Kiều;Cần Thơ;;Việt Nam",
+        "NOTE:Môi giới BĐS uy tín - Chứng chỉ hành nghề CT-04829. Chuyên nhà phố, căn hộ, đất nền Cần Thơ & TP.HCM.",
+        "END:VCARD"
+      ].join("\n");
+
+      const blob = new Blob([vcardContent], { type: "text/vcard;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Nguyen_Minh_Tuan_BDS.vcf";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast("Đã tải danh thiếp điện tử (Nguyen_Minh_Tuan_BDS.vcf)!");
+    }
+
+    /**
+     * Xử lý Form liên hệ tư vấn
+     */
+    function handleContactSubmit(e) {
+      e.preventDefault();
+      const successBanner = document.getElementById("contact-success");
+      successBanner.classList.remove("hidden");
+      e.target.reset();
+      showToast("Gửi thông tin tư vấn thành công!");
+    }
+
+    /**
+     * Điều khiển Menu Mobile
+     */
+    const mobileBtn = document.getElementById("mobile-menu-btn");
+    const mobileMenu = document.getElementById("mobile-menu");
+
+    mobileBtn.addEventListener("click", () => {
+      mobileMenu.classList.toggle("hidden");
+    });
+
+    function closeMobileMenu() {
+      mobileMenu.classList.add("hidden");
+    }
+
+    // Đóng Modal khi nhấn phím Escape hoặc click vùng nền tối
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closePropertyModal();
+        closeAddListingModal();
+        closeQrModal();
+      }
+    });
+
+    ["property-modal", "add-listing-modal", "qr-modal"].forEach((modalId) => {
+      document.getElementById(modalId).addEventListener("click", (e) => {
+        if (e.target.id === modalId) {
+          document.getElementById(modalId).classList.add("hidden");
+          document.body.style.overflow = "";
+        }
+      });
+    });
+
+    // Khởi tạo danh sách tin đăng khi tải trang
+    document.addEventListener("DOMContentLoaded", () => {
+      applyFilters();
+    });
+  </script>
+</body>
+</html>

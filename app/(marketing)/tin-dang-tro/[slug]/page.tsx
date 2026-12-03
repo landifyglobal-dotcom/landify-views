@@ -6,6 +6,7 @@ import { getPublicListing } from '@/app/actions/user-listings.actions';
 import { getAccessToken } from '@/lib/cookies';
 import { maskContactPhone } from '@/lib/contact-phone';
 import { buildListingPublicPath } from '@/lib/listing-slug';
+import { prefetchListingDetail } from '@/lib/listing-detail-prefetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import {
   mapNestListingToSample,
@@ -55,6 +56,7 @@ export default async function TinDangTroLegacySlugPage({ params }: PageProps) {
 
   const isLoggedIn = Boolean(getAccessToken());
   const sample = mapNestListingToSample(raw);
+  const prefetch = await prefetchListingDetail(sample);
   return (
     <RoomListingDetail
       listing={{
@@ -62,6 +64,7 @@ export default async function TinDangTroLegacySlugPage({ params }: PageProps) {
         contactPhone: maskContactPhone(sample.contactPhone, isLoggedIn),
       }}
       isLoggedIn={isLoggedIn}
+      prefetch={prefetch}
     />
   );
 }

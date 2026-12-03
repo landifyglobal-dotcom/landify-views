@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { wardSlugByCode } from '@/lib/cantho-wards-geo-shared';
+import { wardByCode, wardSeoSlug } from '@/lib/map-seo';
 import Link from 'next/link';
 import type { WardsListingCountsFeatureCollection } from '@/lib/ward-listing-counts';
 
@@ -250,7 +252,11 @@ export function HeroWardsCountMap() {
                     });
                   }}
                   onClick={() => {
-                    window.location.href = `/maps?ward=${encodeURIComponent(w.code)}`;
+                    // URL SEO của phường (vd. /maps/phuong-ninh-kieu)
+                    const ward = wardByCode(w.code);
+                    window.location.href = ward
+                      ? `/maps/${wardSeoSlug(ward)}`
+                      : `/maps?ward=${encodeURIComponent(wardSlugByCode(w.code, w.name) ?? w.code)}`;
                   }}
                 />
               );

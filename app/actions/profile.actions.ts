@@ -57,8 +57,20 @@ export interface MyProfile {
   phone: string;
   /** Mã định danh công khai 20 ký tự */
   publicCode?: string | null;
+  /** Ngày tạo tài khoản */
+  createdAt?: string | null;
   avatarUrl?: string | null;
+  /** Tỉnh/thành — địa giới mới 2 cấp (location-data/new) */
   provinceId?: string | null;
+  /** Phường/xã — địa giới mới 2 cấp */
+  wardId?: string | null;
+  addressDetail?: string | null;
+  /** CCCD/CMND đã che (vd. 092*******89) — API không trả số đầy đủ */
+  idNumberMasked?: string | null;
+  hasIdNumber?: boolean;
+  /** male | female */
+  gender?: string | null;
+  bio?: string | null;
   isEmailVerified: boolean;
   authProvider: string;
   hasPassword?: boolean;
@@ -80,6 +92,9 @@ export interface MyProfile {
   /** true = lần đăng đầu cần chọn Chủ nhà / Môi giới / Đang thuê */
   needsPosterRoleSelection?: boolean;
   posterRoleOptions?: Array<{ value: string; label: string }>;
+  /** Cấp xác thực môi giới: 0 chưa, 1 đã xác thực (CCCD), 2 nâng cao */
+  brokerLevel?: number;
+  brokerLevelLabel?: string;
 }
 
 export interface AccountTypeFormState {
@@ -243,9 +258,31 @@ export async function updateProfileAction(
     avatarUrl = undefined;
   }
 
+  // Hồ sơ mở rộng: giới tính, CCCD/CMND
+  // (địa chỉ 2 cấp & giới thiệu lưu ở tab Hồ sơ cá nhân — updateMyAddressAction; không gửi ở đây để khỏi xoá mất)
+  const genderRaw = String(formData.get('gender') ?? '').trim();
+  const gender = genderRaw === 'male' || genderRaw === 'female' ? genderRaw : '';
+  const idNumber = String(formData.get('idNumber') ?? '').replace(/\s+/g, '');
+  const clearIdNumber = String(formData.get('clearIdNumber') ?? '') === '1';
+
+  if (!fullname) return { error: 'Vui lòng nhập họ tên.', message: null };
+  if (!email) return { error: 'Vui lòng nhập email.', message: null };
+  if (!phone) return { error: 'Vui lòng nhập số điện thoại.', message: null };
+  if (idNumber && !/^(\d{9}|\d{12})$/.test(idNumber)) {
+    return { error: 'Số CCCD/CMND phải gồm 12 chữ số (CCCD) hoặc 9 chữ số (CMND).', message: null };
+  }
+
   try {
-    const body: Record<string, unknown> = { email, fullname, phone };
+    const body: Record<string, unknown> = {
+      email,
+      fullname,
+      phone,
+      gender,
+    };
     if (avatarUrl !== undefined) body.avatarUrl = avatarUrl;
+    // CCCD: chỉ gửi khi nhập số mới hoặc chọn xoá — để trống = giữ số đã lưu
+    if (idNumber) body.idNumber = idNumber;
+    else if (clearIdNumber) body.idNumber = '';
 
     const response = await fetch(`${API_BASE_URL}/auth/profile-me`, {
       method: 'PATCH',
@@ -268,6 +305,45 @@ export async function updateProfileAction(
     };
   } catch {
     return { error: DEFAULT_PROFILE_ERROR, message: null };
+  }
+}
+
+/**
+ * Địa chỉ 2 cấp (Tỉnh/Thành phố → Phường/Xã), địa chỉ chi tiết và giới thiệu — lưu từ tab Hồ sơ cá nhân.
+ * Chỉ gửi các trường này (bio chỉ khi truyền vào); các trường hồ sơ khác giữ nguyên. Chuỗi rỗng = xoá.
+ */
+export async function updateMyAddressAction(input: {
+  provinceId: string;
+  wardId: string;
+  addressDetail: string;
+  /** Giới thiệu bản thân (tối đa 500 ký tự); undefined = không đổi */
+  bio?: string;
+}): Promise<{ error: string | null }> {
+  const headers = getAuthHeaders();
+  if (!headers) return { error: 'Vui lòng đăng nhập lại.' };
+
+  const provinceId = String(input.provinceId ?? '').trim();
+  const wardId = String(input.wardId ?? '').trim();
+  const addressDetail = String(input.addressDetail ?? '').trim();
+  if (wardId && !provinceId) return { error: 'Vui lòng chọn Tỉnh/Thành phố trước Phường/Xã.' };
+  if (provinceId && !wardId) return { error: 'Vui lòng chọn Phường/Xã.' };
+  if (addressDetail.length > 255) return { error: 'Địa chỉ chi tiết tối đa 255 ký tự.' };
+  const bio = input.bio === undefined ? undefined : String(input.bio).trim();
+  if (bio !== undefined && bio.length > 500) return { error: 'Giới thiệu tối đa 500 ký tự.' };
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/profile-me`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ provinceId, wardId, addressDetail, ...(bio !== undefined ? { bio } : {}) }),
+      cache: 'no-store',
+    });
+    await handleExpiredSession(response);
+    if (!response.ok) return { error: await parseErrorMessage(response) };
+    revalidatePath('/dashboard/settings');
+    return { error: null };
+  } catch {
+    return { error: DEFAULT_PROFILE_ERROR };
   }
 }
 

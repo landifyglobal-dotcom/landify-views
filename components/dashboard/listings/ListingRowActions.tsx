@@ -66,14 +66,15 @@ export function ListingRowActions({
   title,
   isMultiZone,
   canRenew,
-  renewalDays,
+  renewHint,
   renewFirst = false,
 }: {
   id: string;
   title: string;
   isMultiZone: boolean;
   canRenew: boolean;
-  renewalDays: number;
+  /** Mô tả hạn mới theo gói cước, vd "đến 29/12/2026" / "không thời hạn" */
+  renewHint: string;
   renewFirst?: boolean;
 }) {
   const renew = canRenew ? (
@@ -81,11 +82,11 @@ export function ListingRowActions({
       <input type="hidden" name="id" value={id} />
       <SubmitButton
         className={renewFirst ? primaryCls : neutralCls}
-        title={`Cộng thêm ${renewalDays} ngày hiệu lực (cấu hình hệ thống)`}
+        title={`Gia hạn theo gói đang dùng: ${renewHint}`}
         pendingLabel="Đang gia hạn…"
       >
         <Icon name="renew" />
-        Gia hạn<span className="hidden sm:inline"> +{renewalDays} ngày</span>
+        Gia hạn<span className="hidden sm:inline"> · {renewHint}</span>
       </SubmitButton>
     </form>
   ) : null;

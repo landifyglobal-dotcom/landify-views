@@ -135,6 +135,8 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
   const [visibleBar, setVisibleBar] = useState(false);
   const messageStackRef = useRef<string[]>([]);
   const routeKeyRef = useRef('');
+  /** pathname + search hiện tại — để phân biệt popstate chỉ đổi #hash (không phải chuyển trang) */
+  const pathKeyRef = useRef('');
 
   const bump = useCallback((kind: 'nav' | 'api' | 'manual' | 'overlay', delta: 1 | -1, msg?: string) => {
     const apply = (n: number) => Math.max(0, n + delta);
@@ -185,6 +187,7 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
       setNavCount(0);
     }
     routeKeyRef.current = routeKey;
+    pathKeyRef.current = window.location.pathname + window.location.search;
   }, []);
 
   // Debounce ẩn thanh progress để tránh nhấp nháy
@@ -235,7 +238,14 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
     };
 
     document.addEventListener('click', onClick, true);
-    const onPopState = () => bump('nav', 1, DEFAULT_NAV_MESSAGE);
+    // Bấm link neo (#section) / Back giữa các #hash cũng phát popstate nhưng không đổi route
+    // → không bật loading, nếu không thanh loading treo tới khi hết hạn 15 giây.
+    const onPopState = () => {
+      const pathKey = window.location.pathname + window.location.search;
+      if (pathKeyRef.current && pathKey === pathKeyRef.current) return;
+      pathKeyRef.current = pathKey;
+      bump('nav', 1, DEFAULT_NAV_MESSAGE);
+    };
     window.addEventListener('popstate', onPopState);
     return () => {
       document.removeEventListener('click', onClick, true);

@@ -23,6 +23,7 @@ import {
   getListingMapPriority,
   isNewlyBuiltListing,
   shouldShowBedrooms,
+  shouldShowUnitDetails,
   type ListingImageItem,
   type UserListing,
   type UserListingStatus,
@@ -36,6 +37,7 @@ import {
 } from '@/lib/nest-listings-map';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { normalizeRentalTerm, type RentalTermKey } from '@/lib/rental-terms';
 
 export type UserListingFormState = {
   error: string | null;
@@ -130,10 +132,31 @@ function asNumber(formData: FormData, key: string, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+/** Số dương (mét) từ ô nhập — chấp nhận dấu phẩy thập phân; rỗng / không hợp lệ → undefined */
+function positiveOrUndefined(raw: string): number | undefined {
+  const n = Number(String(raw).replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
+}
+
+/** Điều kiện thuê từ form (RentalTermsFields) → payload Nest; null = xoá điều kiện */
+function rentalTermsFromForm(formData: FormData, existing?: UserListing | null) {
+  const pick = (key: RentalTermKey) =>
+    formData.has(key)
+      ? normalizeRentalTerm(key, asTrimmed(formData, key))
+      : (existing?.[key] ?? null);
+  return {
+    minLeaseMonths: pick('minLeaseMonths'),
+    depositMonths: pick('depositMonths'),
+    maxOccupants: pick('maxOccupants'),
+  };
+}
+
 function asPosterType(raw: string): RoomListingPosterType {
   if (raw === 'moi_gioi') return 'moi_gioi';
   if (raw === 'dang_thue') return 'dang_thue';
-  return 'chu_nha';
+  if (raw === 'chu_nha') return 'chu_nha';
+  // Mặc định: Khách lẻ — backend tự gán theo vai trò tài khoản (chủ nhà / môi giới chỉ có sau khi xác thực)
+  return 'khach';
 }
 
 function parseAmenities(formData: FormData): string[] {
@@ -765,6 +788,11 @@ async function saveUserListingFromForm(
     [houseNumber, street, ward, 'Cần Thơ'].filter(Boolean).join(', ') ||
     '—';
 
+  const showUnitDetails = shouldShowUnitDetails({
+    roomType: asTrimmed(formData, 'roomType') || existing?.roomType,
+    isMultiZone,
+  });
+
   const payload = {
     ...(opts.mode === 'update' ? { id: opts.listingId } : {}),
     title: resolvedTitle,
@@ -773,7 +801,7 @@ async function saveUserListingFromForm(
     area: area > 0 ? area : existing?.area || 0,
     roomTypeName: asTrimmed(formData, 'roomType') || existing?.roomType || 'Phòng đơn',
     postType: 'rent',
-    posterType: asPosterType(asTrimmed(formData, 'posterType') || existing?.posterType || 'chu_nha'),
+    posterType: asPosterType(asTrimmed(formData, 'posterType') || existing?.posterType || 'khach'),
     address: resolvedAddress,
     latitude: asNumber(formData, 'lat', existing?.lat ?? CAN_THO_MAP_CENTER.lat),
     longitude: asNumber(formData, 'lng', existing?.lng ?? CAN_THO_MAP_CENTER.lng),
@@ -792,7 +820,10 @@ async function saveUserListingFromForm(
     })
       ? asNumber(formData, 'bedrooms', existing?.bedrooms ?? 1) || 1
       : null,
-    bathrooms: asNumber(formData, 'bathrooms', existing?.bathrooms ?? 1) || 1,
+    // WC / Tầng chỉ cho Studio · Nguyên căn · Căn hộ mini — loại khác: null / bỏ để xoá giá trị cũ
+    bathrooms: showUnitDetails ? asNumber(formData, 'bathrooms', existing?.bathrooms ?? 1) || 1 : null,
+    // Điều kiện thuê: form luôn gửi field ('' = xoá); không có field → giữ giá trị cũ
+    ...rentalTermsFromForm(formData, existing),
     availableFrom: asTrimmed(formData, 'availableFrom') || existing?.availableFrom || postedAt,
     district: district || asTrimmed(formData, 'province') || existing?.district || 'Cần Thơ',
     ward: ward || existing?.ward || '—',
@@ -800,7 +831,17 @@ async function saveUserListingFromForm(
     street: street || existing?.street || undefined,
     roadNameId: roadNameId || undefined,
     houseNumber: houseNumber || existing?.houseNumber || undefined,
-    floor: asTrimmed(formData, 'floor') || existing?.floor || undefined,
+    floor: showUnitDetails ? asTrimmed(formData, 'floor') || existing?.floor || undefined : undefined,
+    // Kích thước (m) — form luôn gửi field ('' = xoá); không có field (tin nhiều khu) → giữ giá trị cũ
+    roomLength: formData.has('roomLength')
+      ? positiveOrUndefined(asTrimmed(formData, 'roomLength'))
+      : existing?.roomLength,
+    roomWidth: formData.has('roomWidth')
+      ? positiveOrUndefined(asTrimmed(formData, 'roomWidth'))
+      : existing?.roomWidth,
+    roomArea: formData.has('roomArea')
+      ? positiveOrUndefined(asTrimmed(formData, 'roomArea'))
+      : existing?.roomArea,
     mapPriority: mapPriority > 0 ? mapPriority : undefined,
     isNewlyBuilt: newlyBuilt || undefined,
     locationMismatch: locationMismatch || undefined,
@@ -980,6 +1021,10 @@ export async function renewUserListingAction(formData: FormData) {
   }
   const id = asTrimmed(formData, 'id');
   if (!id) return;
-  await apiJson(`/${encodeURIComponent(id)}/renew`, { method: 'POST' });
+  const result = await apiJson(`/${encodeURIComponent(id)}/renew`, { method: 'POST' });
   revalidateListingPaths(id);
+  if (!result.ok) {
+    // Vd. hết suất trong gói → báo trên trang danh sách thay vì im lặng
+    redirect(`/dashboard/tin-dang?loi=${encodeURIComponent(result.error)}`);
+  }
 }

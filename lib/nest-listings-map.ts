@@ -9,6 +9,7 @@ import { inferCanThoLocationFromAddress } from '@/lib/user-listings';
 import { CAN_THO_MAP_CENTER } from '@/lib/sample-room-listings';
 import { normalizeListingSource } from '@/lib/listing-source';
 import { mapNestZoneFields } from '@/lib/listing-zones';
+import { normalizeRentalTerm } from '@/lib/rental-terms';
 
 export type NestListingImage = {
   id?: string;
@@ -30,6 +31,9 @@ export type NestListingProperty = {
   bedrooms?: number | null;
   bathrooms?: number | null;
   maxOccupants?: number | null;
+  minLeaseMonths?: number | null;
+  /** NUMERIC → chuỗi, vd "1.5" */
+  depositMonths?: string | number | null;
   furnitureStatus?: string | null;
   targetTenant?: string | null;
   genderRequirement?: string | null;
@@ -68,6 +72,8 @@ export type NestListing = {
   ownerAvatarUrl?: string | null;
   /** Mã định danh 20 ký tự của chủ tin */
   ownerPublicCode?: string | null;
+  /** Cấp xác thực môi giới của chủ tin (0 / 1 / 2) */
+  ownerBrokerLevel?: number | null;
   /** Số tin đang hiển thị của chủ tin */
   ownerListingCount?: number | null;
   status?: string | null;
@@ -138,6 +144,7 @@ export function fromNestListingStatus(status?: string | null): UserListingStatus
 function asPosterType(raw?: string | null): RoomListingPosterType {
   if (raw === 'moi_gioi' || raw === 'broker') return 'moi_gioi';
   if (raw === 'dang_thue') return 'dang_thue';
+  if (raw === 'khach') return 'khach';
   return 'chu_nha';
 }
 
@@ -275,7 +282,13 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
     reviewLinks,
     bedrooms: props?.bedrooms ?? undefined,
     bathrooms: props?.bathrooms ?? undefined,
+    minLeaseMonths: normalizeRentalTerm('minLeaseMonths', props?.minLeaseMonths),
+    depositMonths: normalizeRentalTerm('depositMonths', props?.depositMonths),
+    maxOccupants: normalizeRentalTerm('maxOccupants', props?.maxOccupants),
     floor: extra.floor ? String(extra.floor) : undefined,
+    roomLength: Number(extra.roomLength) > 0 ? Number(extra.roomLength) : undefined,
+    roomWidth: Number(extra.roomWidth) > 0 ? Number(extra.roomWidth) : undefined,
+    roomArea: Number(extra.roomArea) > 0 ? Number(extra.roomArea) : undefined,
     availableFrom: props?.availableFrom || postedAt,
     postedAt,
     expiresAt: row.expiredAt
@@ -295,6 +308,8 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
       typeof row.ownerPublicCode === 'string' && row.ownerPublicCode.trim().length === 20
         ? row.ownerPublicCode.trim()
         : null,
+    ownerBrokerLevel:
+      Number(row.ownerBrokerLevel) === 1 || Number(row.ownerBrokerLevel) === 2 ? Number(row.ownerBrokerLevel) : 0,
     nearby,
     listingSource: normalizeListingSource(row.source),
     externalId: row.externalId != null ? String(row.externalId) : null,

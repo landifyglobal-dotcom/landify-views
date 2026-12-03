@@ -21,7 +21,7 @@ import {
   updateZoneSettingsAction,
   type ListingZonesState,
 } from '@/app/actions/listing-zones.actions';
-import { NotificationBanner, ToastNotification } from '@/components/ui/NotificationToast';
+import { ToastNotification } from '@/components/ui/NotificationToast';
 import { TurnstileWidget, type TurnstileHandle } from '@/components/security/TurnstileWidget';
 import { TURNSTILE_ACTION_POST_LISTING, TURNSTILE_FIELD, TURNSTILE_SITE_KEY } from '@/lib/turnstile';
 import {
@@ -29,22 +29,33 @@ import {
   posterTypeLabel,
   ROOM_TYPE_OPTIONS,
   shouldShowBedrooms,
+  shouldShowUnitDetails,
   type UserListing,
 } from '@/lib/user-listings';
+import { isSelectablePosterRole } from '@/lib/poster-role';
+import { ListingDepositField } from '@/components/dashboard/listings/ListingDepositField';
+import { ListingAreaFields } from '@/components/dashboard/listings/ListingAreaFields';
 import {
-  isSelectablePosterRole,
-  SELECTABLE_POSTER_ROLE_OPTIONS,
-} from '@/lib/poster-role';
+  FieldLabel,
+  formBtnGhostCls,
+  formBtnPrimaryCls,
+  formCardCls,
+  formFieldCls,
+  formGridCls,
+  formHintCls,
+  formInputCls,
+  formLegendCls,
+  WithUnit,
+} from '@/components/dashboard/listings/form-styles';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { RentalTermsFields } from '@/components/dashboard/listings/RentalTermsFields';
 
 const INITIAL: UserListingFormState = { error: null, message: null, listingId: null };
 
-const inputClass =
-  'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100';
-const labelClass = 'block space-y-1.5 text-sm';
-const legendClass = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-500';
-const fieldsetClass = 'grid gap-3 sm:grid-cols-2';
+const inputClass = formInputCls;
+const labelClass = formFieldCls;
+const legendClass = formLegendCls;
 
 /** Id bước "Khu & phòng" — chỉ có khi tin là cơ sở nhiều khu; đứng ngay sau bước 1 */
 const ZONES_STEP = 4;
@@ -62,6 +73,14 @@ function stepOrder(multiZone: boolean): number[] {
 }
 
 /** Chủ nhà / môi giới mới dùng được cơ sở nhiều khu */
+/**
+ * Người đăng mặc định là KHÁCH LẺ (đang có nhu cầu, miễn phí 1 tin) — không hỏi vai trò trong form.
+ * Chủ nhà / Môi giới chỉ có sau khi xác thực ở trang quản lý riêng (VERIFY_ROLE_PATH); backend gán theo tài khoản.
+ */
+const DEFAULT_POSTER_ROLE = 'khach';
+/** Trang xác thực vai trò (chủ nhà / môi giới) */
+const VERIFY_ROLE_PATH = '/dashboard/xac-thuc-moi-gioi';
+
 function canUseMultiZone(posterRole?: string | null) {
   return posterRole === 'chu_nha' || posterRole === 'moi_gioi';
 }
@@ -137,16 +156,57 @@ function StepIndicator({
   );
 }
 
+type FormField = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+/** Tên trường để ghi trong thông báo: nhãn (FieldLabel) → aria-label → placeholder */
+function fieldLabelText(field: FormField): string {
+  const label = field.closest('label');
+  const labelEl = label?.querySelector('[data-field-label]') ?? label?.querySelector('span');
+  const fromLabel = labelEl?.textContent?.replace(/\*/g, '').trim();
+  return fromLabel || field.getAttribute('aria-label')?.trim() || field.getAttribute('placeholder')?.trim() || 'Trường này';
+}
+
+/** Thông báo lỗi tiếng Việt theo loại vi phạm (không phụ thuộc ngôn ngữ trình duyệt) */
+function fieldErrorMessage(field: FormField): string {
+  const name = fieldLabelText(field);
+  const v = field.validity;
+  const fmt = (raw: string | null) => (raw ? Number(raw).toLocaleString('vi-VN') : '');
+  if (v.customError) return `${name}: ${field.validationMessage}`;
+  if (v.valueMissing) return `Vui lòng nhập ${name.toLowerCase()}.`;
+  if (v.rangeUnderflow) return `${name}: tối thiểu ${fmt(field.getAttribute('min'))}.`;
+  if (v.rangeOverflow) return `${name}: tối đa ${fmt(field.getAttribute('max'))}.`;
+  if (v.stepMismatch) return `${name}: giá trị không hợp lệ (bước ${fmt(field.getAttribute('step'))}).`;
+  if (v.tooLong) return `${name}: quá dài (tối đa ${field.getAttribute('maxlength')} ký tự).`;
+  if (v.badInput || v.typeMismatch || v.patternMismatch) return `${name}: định dạng không hợp lệ.`;
+  return `${name}: ${field.validationMessage || 'giá trị không hợp lệ.'}`;
+}
+
+/** Đánh dấu ô lỗi (viền đỏ qua aria-invalid) cho tới khi người dùng sửa */
+function markFieldInvalid(field: FormField) {
+  field.setAttribute('aria-invalid', 'true');
+  const clear = () => {
+    field.removeAttribute('aria-invalid');
+    field.removeEventListener('input', clear);
+    field.removeEventListener('change', clear);
+  };
+  field.addEventListener('input', clear);
+  field.addEventListener('change', clear);
+}
+
+/**
+ * Kiểm tra các ô của bước hiện tại. Lỗi hiển thị qua Toast (không dùng bong bóng mặc định của trình duyệt):
+ * trả thông báo kèm tên ô, đồng thời cuộn tới ô lỗi, focus và viền đỏ.
+ */
 function validateStepPanel(panel: HTMLElement | null): string | null {
   if (!panel) return 'Không tìm thấy bước hiện tại.';
-  const fields = panel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-    'input, select, textarea',
-  );
+  const fields = panel.querySelectorAll<FormField>('input, select, textarea');
   for (const field of fields) {
     if (field.disabled || field.type === 'hidden') continue;
     if (!field.checkValidity()) {
-      field.reportValidity();
-      return field.validationMessage || 'Vui lòng điền đủ thông tin bắt buộc ở bước này.';
+      markFieldInvalid(field);
+      field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      field.focus({ preventScroll: true });
+      return fieldErrorMessage(field);
     }
   }
   return null;
@@ -221,8 +281,9 @@ export function CreateListingForm({
   });
   const [draftId, setDraftId] = useState<string | null>(initialListing?.id ?? null);
   // Cơ sở nhiều khu (A, B, C...) — chọn ở bước 1, quản lý khu / phòng ở bước "Khu & phòng"
-  const [posterRole, setPosterRole] = useState<string>(
-    lockedPosterRole || initialListing?.posterType || '',
+  // Vai trò hiệu lực: tài khoản đã xác thực (chủ nhà / môi giới / đang thuê) → theo tài khoản; còn lại → Khách lẻ
+  const [posterRole] = useState<string>(() =>
+    isSelectablePosterRole(lockedPosterRole) ? lockedPosterRole! : DEFAULT_POSTER_ROLE,
   );
   const [multiZone, setMultiZone] = useState<boolean>(initialListing?.isMultiZone === true);
   const [zoneCount, setZoneCount] = useState<number | null>(
@@ -230,10 +291,17 @@ export function CreateListingForm({
   );
   const [roomType, setRoomType] = useState<string>(defaultRoomType);
   const showBedrooms = shouldShowBedrooms({ roomType, isMultiZone: multiZone });
+  // WC / Tầng: chỉ Studio · Nguyên căn · Căn hộ mini (tin một căn)
+  const showUnitDetails = shouldShowUnitDetails({ roomType, isMultiZone: multiZone });
   const order = stepOrder(multiZone);
   const stepIndex = Math.max(0, order.indexOf(step));
   const onZonesState = useCallback((s: ListingZonesState) => setZoneCount(s.zones.length), []);
   const [state, setState] = useState<UserListingFormState>(INITIAL);
+  // Mỗi lần có lỗi → tăng key để Toast hiện lại kể cả khi lỗi trùng lần trước
+  const [errorToastKey, setErrorToastKey] = useState(0);
+  useEffect(() => {
+    if (state.error) setErrorToastKey((k) => k + 1);
+  }, [state]);
   /** Cloudflare Turnstile — bắt buộc khi gửi tin đi duyệt (không áp dụng lưu nháp) */
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
@@ -299,20 +367,6 @@ export function CreateListingForm({
       const formData = new FormData(form);
       formData.set('status', 'draft');
 
-      if (needsPosterRoleSelection) {
-        const posterType = String(formData.get('posterType') || '').trim();
-        if (!isSelectablePosterRole(posterType)) {
-          if (reportError) {
-            setState({
-              error: 'Vui lòng chọn vai trò người đăng trước khi lưu nháp.',
-              message: null,
-              listingId: null,
-            });
-          }
-          return null;
-        }
-      }
-
       const id = draftIdRef.current;
       if (id) formData.set('id', id);
 
@@ -346,7 +400,7 @@ export function CreateListingForm({
         autosaveLockRef.current = false;
       }
     },
-    [allowDraftAutosave, needsPosterRoleSelection],
+    [allowDraftAutosave],
   );
 
   useEffect(() => {
@@ -456,19 +510,6 @@ export function CreateListingForm({
     formData.set('status', opts.status);
     if (!isDraftSave && turnstileToken) formData.set(TURNSTILE_FIELD, turnstileToken);
 
-    if (needsPosterRoleSelection) {
-      const posterType = String(formData.get('posterType') || '').trim();
-      if (!isSelectablePosterRole(posterType)) {
-        setState({
-          error: 'Vui lòng chọn vai trò người đăng: Chủ nhà, Môi giới hoặc Đang thuê.',
-          message: null,
-          listingId: null,
-        });
-        setStep(1);
-        return;
-      }
-    }
-
     const id = draftIdRef.current || initialListing?.id;
     if (id) formData.set('id', id);
 
@@ -536,10 +577,8 @@ export function CreateListingForm({
     if (step !== 3) goNext();
   };
 
-  const btnGhost =
-    'rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60';
-  const btnPrimary =
-    'rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60';
+  const btnGhost = formBtnGhostCls;
+  const btnPrimary = formBtnPrimaryCls;
 
   const initialImages =
     initialListing?.imageItems && initialListing.imageItems.length > 0
@@ -593,16 +632,16 @@ export function CreateListingForm({
       ref={formRef}
       onSubmit={onSubmit}
       noValidate
-      className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:p-6"
+      className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 shadow-sm sm:p-5"
     >
       {listingIdForForm ? <input type="hidden" name="id" value={listingIdForForm} /> : null}
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-[16px] font-bold text-slate-900">
             {isEdit ? 'Chỉnh sửa tin đăng' : 'Đăng tin phòng trọ'}
           </h2>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-[12px] text-slate-500">
             {isEdit
               ? 'Cập nhật thông tin — tin sẽ được gửi lại chờ duyệt (trừ khi lưu nháp).'
               : `${order.length} bước · từ bước 2 trở đi, thoát trang sẽ tự lưu nháp`}
@@ -611,10 +650,11 @@ export function CreateListingForm({
         <StepIndicator step={step} order={order} onSelect={goToStep} allowJump={isEdit} />
       </div>
 
-      <div ref={step1Ref} className={step === 1 ? 'space-y-5' : 'hidden'}>
+      <div ref={step1Ref} className={step === 1 ? 'space-y-3' : 'hidden'}>
         {multiZone ? <input type="hidden" name="isMultiZone" value="1" /> : null}
-        <fieldset className="space-y-2">
-          <legend className={legendClass}>Hình thức tin</legend>
+        <fieldset className={formCardCls}>
+          <legend className="sr-only">Hình thức tin</legend>
+          <p className={legendClass}>Hình thức tin</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {(
               [
@@ -622,7 +662,7 @@ export function CreateListingForm({
                 [
                   true,
                   'Cơ sở nhiều khu (A, B, C…)',
-                  'Một điểm, nhiều khu — mỗi khu có giá / loại / ảnh riêng, quản lý phòng trống & có người ở.',
+                  'Một điểm, nhiều khu — mỗi khu có giá / loại / ảnh riêng, quản lý phòng trống.',
                 ],
               ] as const
             ).map(([value, title, hint]) => {
@@ -630,8 +670,8 @@ export function CreateListingForm({
               return (
                 <label
                   key={String(value)}
-                  className={`flex gap-2.5 rounded-lg border p-3 text-sm ${
-                    multiZone === value ? 'border-teal-600 bg-teal-50' : 'border-slate-200 bg-white'
+                  className={`flex gap-2 rounded-lg border px-2.5 py-2 ${
+                    multiZone === value ? 'border-teal-600 bg-teal-50' : 'border-slate-200 bg-white hover:border-slate-300'
                   } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
                 >
                   <input
@@ -642,10 +682,20 @@ export function CreateListingForm({
                     disabled={disabled}
                     onChange={() => changeMultiZone(value)}
                   />
-                  <span>
-                    <span className="block font-semibold text-slate-800">{title}</span>
-                    <span className="block text-xs text-slate-500">
-                      {disabled ? 'Chỉ dành cho người đăng là Chủ nhà hoặc Môi giới.' : hint}
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold text-slate-800">{title}</span>
+                    <span className={formHintCls}>
+                      {disabled ? (
+                        <>
+                          Dành cho Chủ nhà / Môi giới đã xác thực —{' '}
+                          <a href={VERIFY_ROLE_PATH} className="font-semibold text-teal-700 underline">
+                            xác thực tại đây
+                          </a>
+                          .
+                        </>
+                      ) : (
+                        hint
+                      )}
                     </span>
                   </span>
                 </label>
@@ -653,186 +703,171 @@ export function CreateListingForm({
             })}
           </div>
         </fieldset>
-        <fieldset className={fieldsetClass}>
-          <legend className={`${legendClass} sm:col-span-2`}>Thông tin cơ bản</legend>
-          <label className={`${labelClass} sm:col-span-2`}>
-            <span className="font-medium text-slate-700">Tiêu đề *</span>
-            <input
-              name="title"
-              required={step === 1}
-              maxLength={160}
-              defaultValue={initialListing?.title || ''}
-              placeholder="VD: Phòng trọ gần ĐH Cần Thơ"
-              className={inputClass}
-            />
-          </label>
-          {multiZone ? (
-            <p className="rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-sm text-teal-900 sm:col-span-2">
-              Giá, diện tích và loại phòng nhập theo <b>từng khu</b> ở bước tiếp theo. Giá hiển thị của tin tự
-              lấy theo khu còn phòng trống rẻ nhất.
-            </p>
-          ) : null}
-          <label className={`${labelClass} ${multiZone ? 'hidden' : ''}`}>
-            <span className="font-medium text-slate-700">Giá thuê / tháng (đ) *</span>
-            <ListingMoneyInput
-              name="price"
-              min={1}
-              required={step === 1 && !multiZone}
-              disabled={multiZone}
-              defaultValue={initialListing?.price ?? ''}
-              placeholder="2.200.000"
-              className={`${inputClass} tabular-nums`}
-            />
-          </label>
-          <label className={`${labelClass} ${multiZone ? 'hidden' : ''}`}>
-            <span className="font-medium text-slate-700">Diện tích (m²) *</span>
-            <input
-              name="area"
-              type="number"
-              min={1}
-              step={1}
-              required={step === 1 && !multiZone}
-              disabled={multiZone}
-              defaultValue={initialListing?.area ?? ''}
-              placeholder="22"
-              className={inputClass}
-            />
-          </label>
-          <label className={`${labelClass} ${multiZone ? 'hidden' : ''}`}>
-            <span className="font-medium text-slate-700">Loại phòng</span>
-            <select
-              name="roomType"
-              disabled={multiZone}
-              defaultValue={defaultRoomType}
-              onChange={(e) => setRoomType(e.target.value)}
-              className={inputClass}
-            >
-              {roomTypes.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
-          {needsPosterRoleSelection ? (
-            <label className={labelClass}>
-              <span className="font-medium text-slate-700">Người đăng *</span>
-              <select
-                name="posterType"
-                required={step === 1}
-                onChange={(e) => {
-                  setPosterRole(e.target.value);
-                  if (!canUseMultiZone(e.target.value)) changeMultiZone(false);
-                }}
-                defaultValue={
-                  isSelectablePosterRole(initialListing?.posterType)
-                    ? initialListing!.posterType
-                    : ''
-                }
-                className={inputClass}
-              >
-                <option value="" disabled>
-                  Chọn vai trò…
-                </option>
-                {SELECTABLE_POSTER_ROLE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <span className="text-[11px] text-slate-500">
-                Chỉ chọn một lần — gắn với tài khoản của bạn
-              </span>
-            </label>
-          ) : isSelectablePosterRole(lockedPosterRole) ? (
-            <input type="hidden" name="posterType" value={lockedPosterRole} />
-          ) : isSelectablePosterRole(initialListing?.posterType) ? (
-            <input type="hidden" name="posterType" value={initialListing!.posterType} />
-          ) : null}
-        </fieldset>
 
-        <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <legend className={`${legendClass} sm:col-span-2 lg:col-span-4`}>Chi phí đi kèm</legend>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Đặt cọc</span>
-            <ListingMoneyInput
-              name="deposit"
-              min={0}
-              defaultValue={initialListing?.deposit ?? 0}
-              className={`${inputClass} tabular-nums`}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Điện (đ/kWh)</span>
-            <ListingMoneyInput
-              name="electricPrice"
-              min={0}
-              defaultValue={initialListing?.electricPrice ?? 3500}
-              className={`${inputClass} tabular-nums`}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Nước (đ/m³)</span>
-            <ListingMoneyInput
-              name="waterPrice"
-              min={0}
-              defaultValue={initialListing?.waterPrice ?? 20000}
-              className={`${inputClass} tabular-nums`}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Phí DV / tháng</span>
-            <ListingMoneyInput
-              name="serviceFee"
-              min={0}
-              defaultValue={initialListing?.serviceFee ?? 0}
-              className={`${inputClass} tabular-nums`}
-            />
-          </label>
-        </fieldset>
-
-        <fieldset className={`grid gap-3 ${showBedrooms ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
-          <legend className={`${legendClass} sm:col-span-full`}>Chi tiết phòng</legend>
-          {showBedrooms ? (
-            <label className={labelClass}>
-              <span className="font-medium text-slate-700">Phòng ngủ</span>
+        <fieldset className={formCardCls}>
+          <legend className="sr-only">Thông tin cơ bản &amp; chi tiết phòng</legend>
+          <p className={legendClass}>Thông tin cơ bản</p>
+          {/* Tiêu đề → Kích thước & diện tích → Giá · Loại phòng · (Phòng ngủ · WC · Tầng theo loại hình) · Nhận phòng */}
+          <div className={`${formGridCls} grid-cols-2 sm:grid-cols-3 lg:grid-cols-4`}>
+            <label className={`${labelClass} col-span-2 sm:col-span-3 lg:col-span-4`}>
+              <FieldLabel required>Tiêu đề</FieldLabel>
               <input
-                name="bedrooms"
-                type="number"
-                min={0}
-                defaultValue={initialListing?.bedrooms ?? 1}
+                name="title"
+                required={step === 1}
+                maxLength={160}
+                defaultValue={initialListing?.title || ''}
+                placeholder="VD: Phòng trọ gần ĐH Cần Thơ, có gác, giờ tự do"
                 className={inputClass}
               />
             </label>
-          ) : null}
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">WC</span>
-            <input
-              name="bathrooms"
-              type="number"
-              min={0}
-              defaultValue={initialListing?.bathrooms ?? 1}
-              className={inputClass}
+            {multiZone ? (
+              <p className="col-span-2 rounded-lg border border-teal-100 bg-teal-50 px-2.5 py-1.5 text-[12px] text-teal-900 sm:col-span-3 lg:col-span-4">
+                Giá, diện tích và loại phòng nhập theo <b>từng khu</b> ở bước tiếp theo. Giá hiển thị của tin tự lấy
+                theo khu còn phòng trống rẻ nhất.
+              </p>
+            ) : null}
+            {/* Kích thước (dài × rộng, tuỳ chọn) → diện tích phòng; diện tích sử dụng bắt buộc (field area) */}
+            <ListingAreaFields
+              className={`col-span-2 sm:col-span-3 lg:col-span-4 ${multiZone ? 'hidden' : ''}`}
+              initialArea={initialListing?.area}
+              initialLength={initialListing?.roomLength}
+              initialWidth={initialListing?.roomWidth}
+              initialRoomArea={initialListing?.roomArea}
+              required={step === 1 && !multiZone}
+              disabled={multiZone}
             />
-          </label>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Tầng</span>
-            <input
-              name="floor"
-              placeholder="Tầng 2"
-              defaultValue={initialListing?.floor || ''}
-              className={inputClass}
-            />
-          </label>
-          <ListingAvailableFromField compact initialAvailableFrom={initialListing?.availableFrom} />
+            <label className={`${labelClass} ${multiZone ? 'hidden' : ''}`}>
+              <FieldLabel required>Giá thuê / tháng</FieldLabel>
+              <WithUnit unit="đ">
+                <ListingMoneyInput
+                  name="price"
+                  min={1}
+                  required={step === 1 && !multiZone}
+                  disabled={multiZone}
+                  defaultValue={initialListing?.price ?? ''}
+                  placeholder="2.200.000"
+                  className={`${inputClass} pr-7 tabular-nums`}
+                />
+              </WithUnit>
+            </label>
+            <label className={`${labelClass} ${multiZone ? 'hidden' : ''}`}>
+              <FieldLabel>Loại phòng</FieldLabel>
+              <select
+                name="roomType"
+                disabled={multiZone}
+                defaultValue={defaultRoomType}
+                onChange={(e) => setRoomType(e.target.value)}
+                className={inputClass}
+              >
+                {roomTypes.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {showBedrooms ? (
+              <label className={labelClass}>
+                <FieldLabel>Phòng ngủ</FieldLabel>
+                <input
+                  name="bedrooms"
+                  type="number"
+                  min={0}
+                  defaultValue={initialListing?.bedrooms ?? 1}
+                  className={`${inputClass} tabular-nums`}
+                />
+              </label>
+            ) : null}
+            {showUnitDetails ? (
+              <>
+                <label className={labelClass}>
+                  <FieldLabel>WC</FieldLabel>
+                  <input
+                    name="bathrooms"
+                    type="number"
+                    min={0}
+                    defaultValue={initialListing?.bathrooms ?? 1}
+                    className={`${inputClass} tabular-nums`}
+                  />
+                </label>
+                <label className={labelClass}>
+                  <FieldLabel>Tầng</FieldLabel>
+                  <input
+                    name="floor"
+                    placeholder="VD: Tầng 2"
+                    defaultValue={initialListing?.floor || ''}
+                    className={inputClass}
+                  />
+                </label>
+              </>
+            ) : null}
+            {/* 2 cột: chip "Ngay / Từ ngày" và ô chọn ngày nằm cùng một hàng */}
+            <div className="col-span-2">
+              <ListingAvailableFromField compact initialAvailableFrom={initialListing?.availableFrom} />
+            </div>
+          </div>
+          {/* Không hỏi vai trò: Khách lẻ mặc định, hoặc vai trò đã xác thực của tài khoản (backend kiểm lại) */}
+          <input type="hidden" name="posterType" value={posterRole} />
         </fieldset>
 
+        <fieldset className={formCardCls}>
+          <legend className="sr-only">Chi phí đi kèm</legend>
+          <p className={legendClass}>Chi phí đi kèm</p>
+          {/* 1 hàng: Đặt cọc (ô kép, rộng gấp đôi) · Điện · Nước · Phí DV — điện thoại: cọc 1 hàng, 3 ô còn lại bên dưới */}
+          <div className={`${formGridCls} grid-cols-2 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]`}>
+            {/* Gộp "Đặt cọc" (số tiền) + "Điều kiện cọc" (số tháng) thành 1 trường */}
+            <ListingDepositField
+              className="col-span-2 sm:col-span-3 lg:col-span-1"
+              initialDeposit={initialListing?.deposit}
+              initialMonths={initialListing?.depositMonths}
+            />
+            <label className={labelClass}>
+              <FieldLabel>Giá điện</FieldLabel>
+              <WithUnit unit="đ/kWh">
+                <ListingMoneyInput
+                  name="electricPrice"
+                  min={0}
+                  defaultValue={initialListing?.electricPrice ?? 3500}
+                  className={`${inputClass} pr-14 tabular-nums`}
+                />
+              </WithUnit>
+            </label>
+            <label className={labelClass}>
+              <FieldLabel>Giá nước</FieldLabel>
+              <WithUnit unit="đ/m³">
+                <ListingMoneyInput
+                  name="waterPrice"
+                  min={0}
+                  defaultValue={initialListing?.waterPrice ?? 20000}
+                  className={`${inputClass} pr-12 tabular-nums`}
+                />
+              </WithUnit>
+            </label>
+            <label className={labelClass}>
+              <FieldLabel>Phí dịch vụ</FieldLabel>
+              <WithUnit unit="đ/th">
+                <ListingMoneyInput
+                  name="serviceFee"
+                  min={0}
+                  defaultValue={initialListing?.serviceFee ?? 0}
+                  className={`${inputClass} pr-11 tabular-nums`}
+                />
+              </WithUnit>
+            </label>
+          </div>
+        </fieldset>
+
+
+        {/* 2 thẻ: "Điều kiện thuê" (gộp thuê tối thiểu / số người + Có·Không·Chưa nêu + ưu tiên) → "Tiện ích trọ" */}
         <ListingAmenitiesFields
           compact
           defaultSelected={initialListing?.amenities || []}
           groups={amenityGroups}
           specials={specialAmenities}
           rental={rentalConditions}
+          rentalTerms={<RentalTermsFields initial={initialListing} bare />}
+          cardClassName={formCardCls}
+          legendClassName={legendClass}
         />
       </div>
 
@@ -870,21 +905,22 @@ export function CreateListingForm({
         ) : null}
       </div>
 
-      <div ref={step2Ref} className={step === 2 ? 'space-y-5' : 'hidden'}>
-        <ListingLocationFields active={step === 2} compact initial={locationInitial} />
+      <div ref={step2Ref} className={step === 2 ? 'space-y-3' : 'hidden'}>
+        <div className={formCardCls}>
+          <ListingLocationFields active={step === 2} compact initial={locationInitial} />
+        </div>
       </div>
 
-      <div ref={step3Ref} className={step === 3 ? 'space-y-5' : 'hidden'}>
-        <fieldset className={fieldsetClass}>
-          <legend className={`${legendClass} sm:col-span-2`}>Mô tả · ảnh · review</legend>
-          <div className={`${labelClass} sm:col-span-2`}>
+      <div ref={step3Ref} className={step === 3 ? 'space-y-3' : 'hidden'}>
+        <fieldset className={formCardCls}>
+          <legend className="sr-only">Mô tả · ảnh · review</legend>
+          <p className={legendClass}>Mô tả · ảnh · review</p>
+          <div className="space-y-3">
             <ListingDescriptionEditor
               name="description"
               defaultValue={initialListing?.descriptionRich ?? initialListing?.description ?? ''}
               placeholder="Mô tả phòng, giờ giấc, ưu tiên người thuê…"
             />
-          </div>
-          <div className="sm:col-span-2">
             <ListingContentAssistant
               compact
               listingId={listingIdForForm}
@@ -897,22 +933,22 @@ export function CreateListingForm({
                   : 'AI dùng dữ liệu ĐÃ LƯU của tin — nếu vừa sửa giá, loại phòng hoặc địa chỉ, bấm "Cập nhật tin" trước.'
               }
             />
+            <ListingMediaFields
+              ref={mediaRef}
+              key={initialListing ? `listing-media-${initialListing.id}` : 'new-listing-media'}
+              initialImages={initialImages}
+              initialReviews={initialListing?.reviewLinks || []}
+              onPreviewChange={setPreviewImages}
+            />
           </div>
-          <ListingMediaFields
-            ref={mediaRef}
-            key={initialListing ? `listing-media-${initialListing.id}` : 'new-listing-media'}
-            initialImages={initialImages}
-            initialReviews={initialListing?.reviewLinks || []}
-            onPreviewChange={setPreviewImages}
-          />
         </fieldset>
 
-        <fieldset className="space-y-3">
-          <legend className={legendClass}>Xem trước thẻ tin đăng</legend>
-          <p className="text-sm text-slate-500">
-            Cách hiển thị ảnh trên trang{' '}
-            <span className="font-medium text-slate-700">Tin đăng</span> — cập nhật theo thứ tự ảnh
-            bạn chọn ở trên.
+        <fieldset className={formCardCls}>
+          <legend className="sr-only">Xem trước thẻ tin đăng</legend>
+          <p className={legendClass}>Xem trước thẻ tin đăng</p>
+          <p className={`${formHintCls} mb-2`}>
+            Cách tin hiển thị trên trang <b className="font-semibold text-slate-600">Tin đăng</b> — cập nhật theo thứ
+            tự ảnh bạn chọn ở trên.
           </p>
           <ListingBrowseCardPreview
             title={previewMeta.title}
@@ -924,31 +960,38 @@ export function CreateListingForm({
           />
         </fieldset>
 
-        <fieldset className={fieldsetClass}>
-          <legend className={`${legendClass} sm:col-span-2`}>Liên hệ</legend>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Tên liên hệ</span>
-            <input
-              name="contactName"
-              defaultValue={initialListing?.contactName || defaultContactName || ''}
-              className={inputClass}
-            />
-          </label>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Số điện thoại</span>
-            <input
-              name="contactPhone"
-              defaultValue={initialListing?.contactPhone || defaultContactPhone || ''}
-              className={inputClass}
-            />
-          </label>
+        <fieldset className={formCardCls}>
+          <legend className="sr-only">Liên hệ</legend>
+          <p className={legendClass}>Liên hệ</p>
+          <div className={`${formGridCls} sm:grid-cols-2`}>
+            <label className={labelClass}>
+              <FieldLabel>Tên liên hệ</FieldLabel>
+              <input
+                name="contactName"
+                autoComplete="name"
+                defaultValue={initialListing?.contactName || defaultContactName || ''}
+                className={inputClass}
+              />
+            </label>
+            <label className={labelClass}>
+              <FieldLabel>Số điện thoại</FieldLabel>
+              <input
+                name="contactPhone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                defaultValue={initialListing?.contactPhone || defaultContactPhone || ''}
+                className={`${inputClass} tabular-nums`}
+              />
+            </label>
+          </div>
         </fieldset>
       </div>
 
       {/* Chống bot: hiện ở bước cuối (đăng mới) hoặc mọi bước khi sửa tin (có nút Cập nhật) */}
       {step === 3 || isEdit ? (
-        <div className="flex flex-col gap-1.5 border-t border-slate-100 pt-4">
-          <p className="text-xs font-medium text-slate-500">Xác minh chống spam trước khi gửi tin</p>
+        <div className={`${formCardCls} flex flex-col gap-1.5`}>
+          <p className={formHintCls}>Xác minh chống spam trước khi gửi tin</p>
           <TurnstileWidget
             ref={turnstileRef}
             siteKey={TURNSTILE_SITE_KEY}
@@ -959,17 +1002,24 @@ export function CreateListingForm({
         </div>
       ) : null}
 
-      <NotificationBanner message={state.error} tone="error" />
+      {/* Lỗi nhập / lỗi lưu tin: Toast góc trên phải (lâu hơn để kịp đọc) */}
+      <ToastNotification
+        message={state.error}
+        tone="error"
+        title="Chưa thể tiếp tục"
+        durationMs={5000}
+        showKey={errorToastKey}
+      />
       <ToastNotification message={state.message} tone="success" title="Tin đăng" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
         <div>
           {step > 1 ? (
             <button type="button" onClick={goBack} disabled={pending} className={btnGhost}>
               ← Quay lại
             </button>
           ) : (
-            <span className="text-xs text-slate-500">
+            <span className="text-[12px] text-slate-500">
               Bước {stepIndex + 1}/{order.length}
             </span>
           )}
@@ -998,7 +1048,7 @@ export function CreateListingForm({
               {isEdit && listingIdForForm ? (
                 <a
                   href={`/dashboard/tin-dang/${listingIdForForm}`}
-                  className={`${btnGhost} inline-flex items-center`}
+                  className={btnGhost}
                 >
                   Xem chi tiết
                 </a>

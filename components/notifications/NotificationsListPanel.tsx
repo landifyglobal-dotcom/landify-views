@@ -139,6 +139,11 @@ const TYPE_META: Record<
   },
 };
 
+/** Nhãn / icon / tông màu theo loại thông báo — dùng chung với panel thông báo trên /maps. */
+export function notificationTypeMeta(type: string | null) {
+  return typeMeta(type);
+}
+
 function typeMeta(type: string | null) {
   if (type && TYPE_META[type]) return TYPE_META[type];
   return {

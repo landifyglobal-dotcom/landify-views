@@ -12,6 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="flex min-h-screen bg-slate-100">
       <AdminSidebar />
       <main className="flex-1 p-4 pt-16 md:p-6 md:pt-6">{children}</main>
+      {/* Push khi đang mở trang → toast; đồng bộ FCM token nếu đã cho phép thông báo */}
     </div>
   );
 }

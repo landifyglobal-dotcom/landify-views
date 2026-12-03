@@ -2,9 +2,9 @@
 
 import { todayIsoDate } from '@/lib/sample-room-listings';
 import { useMemo, useState } from 'react';
+import { formChipCls, formInputCls, formLabelTextCls } from '@/components/dashboard/listings/form-styles';
 
-const inputClass =
-  'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100';
+const inputClass = formInputCls;
 
 type Mode = 'now' | 'from';
 
@@ -23,18 +23,14 @@ export function ListingAvailableFromField({
 
   const availableFrom = mode === 'now' ? today : fromDate;
 
-  const chip = (on: boolean) =>
-    [
-      'inline-flex cursor-pointer items-center rounded-lg border px-2.5 py-1.5 text-xs transition',
-      on
-        ? 'border-teal-600 bg-teal-50 font-semibold text-teal-900'
-        : 'border-slate-200 bg-white font-medium text-slate-600 hover:border-slate-300',
-    ].join(' ');
+  // Chip cao 32px để thẳng hàng với ô chọn ngày nằm cùng dòng
+  const chip = (on: boolean) => `${formChipCls(on)} h-8 shrink-0`;
 
   return (
-    <div className={compact ? 'space-y-1.5 sm:col-span-1' : 'space-y-2 sm:col-span-3'}>
-      <span className="block text-sm font-medium text-slate-700">Nhận phòng</span>
-      <div className="flex flex-wrap gap-1.5">
+    <div className={compact ? 'min-w-0 space-y-1' : 'space-y-2 sm:col-span-3'}>
+      <span className={formLabelTextCls}>Nhận phòng</span>
+      {/* Một hàng: [Ngay] [Từ ngày] [ô chọn ngày — chỉ hiện khi "Từ ngày"] */}
+      <div className="flex items-center gap-1.5">
         <label className={chip(mode === 'now')}>
           <input
             type="radio"
@@ -57,19 +53,18 @@ export function ListingAvailableFromField({
           />
           Từ ngày
         </label>
+        {mode === 'from' ? (
+          <input
+            type="date"
+            min={today}
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value || today)}
+            className={`${inputClass} h-8 w-auto min-w-0 max-w-[10rem] flex-1 tabular-nums`}
+            required
+            aria-label="Ngày bắt đầu nhận"
+          />
+        ) : null}
       </div>
-
-      {mode === 'from' ? (
-        <input
-          type="date"
-          min={today}
-          value={fromDate}
-          onChange={(e) => setFromDate(e.target.value || today)}
-          className={inputClass}
-          required
-          aria-label="Ngày bắt đầu nhận"
-        />
-      ) : null}
 
       <input type="hidden" name="availableFrom" value={availableFrom} />
     </div>

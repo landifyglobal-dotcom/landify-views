@@ -3,6 +3,8 @@ export type PublicSiteContact = {
   email: string;
   address: string;
   facebook: string;
+  /** Link Zalo OA — trống thì dùng zalo.me/<hotline> */
+  zalo: string;
   linkedin: string;
   tiktok: string;
   maintenanceMode: boolean;
@@ -13,12 +15,13 @@ export const PUBLIC_SITE_CONTACT_FALLBACK: PublicSiteContact = {
   email: '',
   address: 'Phường Cái Răng, TP. Cần Thơ',
   facebook: 'https://www.facebook.com/landifi',
+  zalo: '',
   linkedin: 'https://www.linkedin.com/company/landifi',
   tiktok: 'https://www.tiktok.com/@landifi',
   maintenanceMode: false,
 };
 
-const STORAGE_KEY = 'landifi.public_site_settings.v2';
+const STORAGE_KEY = 'landifi.public_site_settings.v3';
 
 type CachedPayload = {
   savedAt: number;
@@ -40,6 +43,7 @@ export function mapPublicSettingsValues(
     email: asString(v.contact_email, PUBLIC_SITE_CONTACT_FALLBACK.email),
     address: asString(v.contact_address, PUBLIC_SITE_CONTACT_FALLBACK.address),
     facebook: asString(v.social_facebook, PUBLIC_SITE_CONTACT_FALLBACK.facebook),
+    zalo: asString(v.social_zalo, PUBLIC_SITE_CONTACT_FALLBACK.zalo),
     linkedin: asString(v.social_linkedin, PUBLIC_SITE_CONTACT_FALLBACK.linkedin),
     tiktok: asString(v.social_tiktok, PUBLIC_SITE_CONTACT_FALLBACK.tiktok),
     maintenanceMode:

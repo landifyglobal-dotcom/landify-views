@@ -1,8 +1,8 @@
 'use server';
 
-import { promises as fs } from 'fs';
 import path from 'path';
 import { randomBytes } from 'crypto';
+import { putMedia, R2_ROOTS } from '@/lib/server/r2-storage';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
@@ -294,10 +294,18 @@ export async function uploadArticleImageAction(
     return { ok: false, error: 'Chỉ hỗ trợ ảnh jpg, jpeg, png, webp.' };
   }
   const now = new Date();
-  const relDir = path.join('uploads', 'articles', String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, '0'));
-  const absDir = path.join(process.cwd(), 'public', relDir);
-  await fs.mkdir(absDir, { recursive: true });
+  // R2: system_setting/articles/{YYYY}/{MM}/{file}
+  const month = String(now.getMonth() + 1).padStart(2, '0');
   const filename = `${now.getTime().toString(36)}-${randomBytes(4).toString('hex')}${ext}`;
-  await fs.writeFile(path.join(absDir, filename), Buffer.from(await file.arrayBuffer()));
-  return { ok: true, url: `/${relDir.replace(/\\/g, '/')}/${filename}` };
+  try {
+    const { url } = await putMedia(
+      R2_ROOTS.SYSTEM_SETTING,
+      `articles/${now.getFullYear()}/${month}/${filename}`,
+      Buffer.from(await file.arrayBuffer()),
+    );
+    return { ok: true, url };
+  } catch (err) {
+    console.error('[media] Lưu ảnh bài viết thất bại', err);
+    return { ok: false, error: 'Không lưu được ảnh, vui lòng thử lại.' };
+  }
 }

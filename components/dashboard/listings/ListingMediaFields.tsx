@@ -1,6 +1,7 @@
 'use client';
 
 import { MAX_IMAGES, detectReviewPlatform, type ListingReviewPlatform } from '@/lib/listing-media';
+import { formInputCls, formLabelTextCls } from '@/components/dashboard/listings/form-styles';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 type LocalImage = {
@@ -27,8 +28,7 @@ export type ListingMediaHandle = {
   applySavedUrls: (urls: string[]) => void;
 };
 
-const inputClass =
-  'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100';
+const inputClass = formInputCls;
 
 function platformLabel(p: ListingReviewPlatform) {
   return p === 'youtube' ? 'YouTube' : 'TikTok';
@@ -289,12 +289,14 @@ export const ListingMediaFields = forwardRef<
     <div className="space-y-3 sm:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-medium text-slate-700">Hình ảnh phòng *</p>
+          <p className={formLabelTextCls}>
+            Hình ảnh phòng <span className="text-rose-500">*</span>
+          </p>
           <p className="text-[11px] text-slate-500">
             #0 = đại diện · kéo thứ tự bằng ↑↓ · tối đa {MAX_IMAGES}
           </p>
         </div>
-        <label className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:bg-slate-50">
           + Thêm ảnh
           <input
             type="file"
@@ -398,14 +400,14 @@ export const ListingMediaFields = forwardRef<
         <button
           type="button"
           onClick={addUrlImage}
-          className="h-10 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          className="h-9 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
         >
           Thêm URL
         </button>
       </div>
 
       <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
-        <p className="text-xs font-medium text-slate-700">Review TikTok / YouTube</p>
+        <p className={formLabelTextCls}>Review TikTok / YouTube</p>
         <div className="mt-1.5 flex gap-2">
           <input
             type="url"
@@ -423,7 +425,7 @@ export const ListingMediaFields = forwardRef<
           <button
             type="button"
             onClick={addReviewLink}
-            className="h-10 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="h-9 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
           >
             Thêm
           </button>

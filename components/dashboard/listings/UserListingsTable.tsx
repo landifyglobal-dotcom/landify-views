@@ -50,12 +50,12 @@ const ROW_GRID = 'lg:grid-cols-[minmax(0,1fr)_8.5rem_11.5rem]';
 
 export function UserListingsTable({
   listings,
-  renewalDays = 15,
+  renewHint = 'theo gói đang dùng',
 }: {
   listings: UserListing[];
-  renewalDays?: number;
+  /** Hạn mới khi gia hạn — theo gói cước (vd "đến 29/12/2026" / "không thời hạn") */
+  renewHint?: string;
 }) {
-  const days = Number.isFinite(renewalDays) && renewalDays >= 1 ? Math.trunc(renewalDays) : 15;
 
   if (listings.length === 0) {
     return (
@@ -137,7 +137,7 @@ export function UserListingsTable({
                   title={item.title}
                   isMultiZone={Boolean(item.isMultiZone)}
                   canRenew={canRenewListing(item)}
-                  renewalDays={days}
+                  renewHint={renewHint}
                   renewFirst={item.status === 'expired' || Boolean(item.isExpired)}
                 />
               </div>

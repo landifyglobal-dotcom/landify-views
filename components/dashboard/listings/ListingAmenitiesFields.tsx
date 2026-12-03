@@ -8,7 +8,7 @@ import {
   SPECIAL_AMENITY_META,
   type SpecialAmenity,
 } from '@/lib/user-listings';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 export type ListingAmenityGroup = {
   id: string;
@@ -101,12 +101,23 @@ export function ListingAmenitiesFields({
   groups: groupsProp,
   specials: specialsProp,
   rental: rentalProp,
+  rentalTerms,
+  cardClassName,
+  legendClassName = 'text-xs font-bold uppercase tracking-wide text-slate-500',
 }: {
   defaultSelected?: string[];
   compact?: boolean;
   groups?: ListingAmenityGroup[];
   specials?: ListingSpecialAmenity[];
   rental?: ListingRentalConditions;
+  /**
+   * Điều kiện thuê dạng số (RentalTermsFields bare) — gộp chung 1 thẻ "Điều kiện thuê"
+   * với các điều kiện Có / Không / Chưa nêu và ưu tiên đối tượng bên dưới.
+   */
+  rentalTerms?: ReactNode;
+  /** Có → render 2 thẻ riêng: "Điều kiện thuê" (trước) và "Tiện ích trọ" */
+  cardClassName?: string;
+  legendClassName?: string;
 }) {
   const groups = groupsProp && groupsProp.length > 0 ? groupsProp : fallbackGroups();
   const specials = specialsProp && specialsProp.length > 0 ? specialsProp : fallbackSpecials();
@@ -223,12 +234,106 @@ export function ListingAmenitiesFields({
         : 'border-slate-200 bg-white font-medium text-slate-600 hover:border-slate-300',
     ].join(' ');
 
-  return (
-    <fieldset className={compact ? 'space-y-3' : 'space-y-4'}>
+  const hasRentalChoices = rental.pairs.length > 0 || rental.preferences.length > 0;
+
+  /** Các điều kiện Có / Không / Chưa nêu + ưu tiên đối tượng */
+  const rentalChoices = hasRentalChoices ? (
+    <div className={rentalTerms ? 'mt-3 border-t border-slate-100 pt-3' : ''}>
+      <p className="mb-2 text-[11px] text-slate-500">
+        Mỗi mục chọn <span className="font-semibold text-slate-700">Có</span>,{' '}
+        <span className="font-semibold text-slate-700">Không</span>, hoặc{' '}
+        <span className="font-semibold text-slate-700">Chưa nêu</span> (không ghi lên tin).
+      </p>
+          {rental.pairs.length > 0 ? (
+            <div className="space-y-2.5">
+              {rental.pairs.map((pair) => {
+                const choice = conditionChoices[pair.id] || 'unset';
+                return (
+                  <div
+                    key={pair.id}
+                    className="flex flex-col gap-1.5 border-t border-slate-100 pt-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <p className="shrink-0 text-[12px] font-medium text-slate-600">{pair.label}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <label className={triChip(choice === 'allow')}>
+                        <input
+                          type="radio"
+                          name={`condition_${pair.id}`}
+                          value="allow"
+                          checked={choice === 'allow'}
+                          onChange={() => setCondition(pair.id, 'allow')}
+                          className="sr-only"
+                        />
+                        {pair.allowLabel}
+                      </label>
+                      <label className={triChip(choice === 'deny')}>
+                        <input
+                          type="radio"
+                          name={`condition_${pair.id}`}
+                          value="deny"
+                          checked={choice === 'deny'}
+                          onChange={() => setCondition(pair.id, 'deny')}
+                          className="sr-only"
+                        />
+                        {pair.denyLabel}
+                      </label>
+                      <label className={triChip(choice === 'unset')}>
+                        <input
+                          type="radio"
+                          name={`condition_${pair.id}`}
+                          value="unset"
+                          checked={choice === 'unset'}
+                          onChange={() => setCondition(pair.id, 'unset')}
+                          className="sr-only"
+                        />
+                        Chưa nêu
+                      </label>
+                    </div>
+                    {choice === 'allow' ? (
+                      <input type="hidden" name="amenities" value={pair.allow} />
+                    ) : null}
+                    {choice === 'deny' ? (
+                      <input type="hidden" name="amenities" value={pair.deny} />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {rental.preferences.length > 0 ? (
+            <div className="mt-3 border-t border-slate-100 pt-2.5">
+              <p className="mb-1.5 text-[12px] font-medium text-slate-600">
+                Ưu tiên đối tượng{' '}
+                <span className="font-normal text-slate-400">(không chọn = chưa nêu)</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {rental.preferences.map((item) => {
+                  const on = preferences.has(item.label);
+                  return (
+                    <label key={item.id} className={chip(on)}>
+                      <input
+                        type="checkbox"
+                        name="amenities"
+                        value={item.label}
+                        checked={on}
+                        onChange={() => togglePreference(item.label)}
+                        className="sr-only"
+                      />
+                      {item.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+    </div>
+  ) : null;
+
+  const amenitiesBody = (
+    <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <legend className="text-xs font-bold uppercase tracking-wide text-slate-500">
-          Tiện ích trọ
-        </legend>
+        <legend className={legendClassName}>Tiện ích trọ</legend>
         <div className="flex items-center gap-2 text-xs">
           <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
             {selectedCount}/{totalCount}
@@ -332,102 +437,34 @@ export function ListingAmenitiesFields({
           );
         })}
       </div>
+    </>
+  );
 
-      {rental.pairs.length > 0 || rental.preferences.length > 0 ? (
+  // 2 thẻ riêng: "Điều kiện thuê" (gộp số + Có/Không + ưu tiên) rồi "Tiện ích trọ"
+  if (cardClassName) {
+    return (
+      <>
+        {rentalTerms || hasRentalChoices ? (
+          <fieldset className={cardClassName}>
+            <legend className="sr-only">Điều kiện thuê</legend>
+            <p className={legendClassName}>Điều kiện thuê</p>
+            {rentalTerms}
+            {rentalChoices}
+          </fieldset>
+        ) : null}
+        <fieldset className={`${cardClassName} ${compact ? 'space-y-3' : 'space-y-4'}`}>{amenitiesBody}</fieldset>
+      </>
+    );
+  }
+
+  return (
+    <fieldset className={compact ? 'space-y-3' : 'space-y-4'}>
+      {amenitiesBody}
+      {rentalTerms || hasRentalChoices ? (
         <section className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
-          <div className="mb-2">
-            <h3 className="text-sm font-semibold text-slate-800">Điều kiện thuê</h3>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Mỗi mục chọn <span className="font-semibold text-slate-700">Có</span>,{' '}
-              <span className="font-semibold text-slate-700">Không</span>, hoặc{' '}
-              <span className="font-semibold text-slate-700">Chưa nêu</span>. Chưa nêu = không ghi lên
-              tin.
-            </p>
-          </div>
-
-          {rental.pairs.length > 0 ? (
-            <div className="space-y-2.5">
-              {rental.pairs.map((pair) => {
-                const choice = conditionChoices[pair.id] || 'unset';
-                return (
-                  <div
-                    key={pair.id}
-                    className="flex flex-col gap-1.5 border-t border-slate-100 pt-2 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <p className="shrink-0 text-xs font-semibold text-slate-700">{pair.label}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      <label className={triChip(choice === 'allow')}>
-                        <input
-                          type="radio"
-                          name={`condition_${pair.id}`}
-                          value="allow"
-                          checked={choice === 'allow'}
-                          onChange={() => setCondition(pair.id, 'allow')}
-                          className="sr-only"
-                        />
-                        {pair.allowLabel}
-                      </label>
-                      <label className={triChip(choice === 'deny')}>
-                        <input
-                          type="radio"
-                          name={`condition_${pair.id}`}
-                          value="deny"
-                          checked={choice === 'deny'}
-                          onChange={() => setCondition(pair.id, 'deny')}
-                          className="sr-only"
-                        />
-                        {pair.denyLabel}
-                      </label>
-                      <label className={triChip(choice === 'unset')}>
-                        <input
-                          type="radio"
-                          name={`condition_${pair.id}`}
-                          value="unset"
-                          checked={choice === 'unset'}
-                          onChange={() => setCondition(pair.id, 'unset')}
-                          className="sr-only"
-                        />
-                        Chưa nêu
-                      </label>
-                    </div>
-                    {choice === 'allow' ? (
-                      <input type="hidden" name="amenities" value={pair.allow} />
-                    ) : null}
-                    {choice === 'deny' ? (
-                      <input type="hidden" name="amenities" value={pair.deny} />
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {rental.preferences.length > 0 ? (
-            <div className="mt-3 border-t border-slate-100 pt-2.5">
-              <p className="mb-1.5 text-xs font-semibold text-slate-700">
-                Ưu tiên đối tượng{' '}
-                <span className="font-normal text-slate-400">(không chọn = chưa nêu)</span>
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {rental.preferences.map((item) => {
-                  const on = preferences.has(item.label);
-                  return (
-                    <label key={item.id} className={chip(on)}>
-                      <input
-                        type="checkbox"
-                        name="amenities"
-                        value={item.label}
-                        checked={on}
-                        onChange={() => togglePreference(item.label)}
-                        className="sr-only"
-                      />
-                      {item.label}
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">Điều kiện thuê</h3>
+          {rentalTerms}
+          {rentalChoices}
         </section>
       ) : null}
     </fieldset>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -23,6 +23,7 @@ import type { SampleRoomListing } from '@/lib/sample-room-listings';
 import { useDetailAsyncLoading } from '@/components/loading/useDetailAsyncLoading';
 import { PriceChartSkeleton } from '@/components/listings/ListingDetailSkeletons';
 import { ListingNoticeBox } from '@/components/listings/ListingNoticeBox';
+import type { ListingPriceInsightsData } from '@/lib/listing-detail-prefetch';
 
 type TabKey = 'roomType' | 'area' | 'road';
 
@@ -277,15 +278,25 @@ function PriceBarChart({
   );
 }
 
-export function ListingPriceInsights({ listing }: { listing: SampleRoomListing }) {
+export function ListingPriceInsights({
+  listing,
+  initial = null,
+}: {
+  listing: SampleRoomListing;
+  /** Lấy sẵn trên server (trang chi tiết) — có thì không gọi lại khi mở trang */
+  initial?: ListingPriceInsightsData | null;
+}) {
   const [tab, setTab] = useState<TabKey>('roomType');
-  const [roomTypeStats, setRoomTypeStats] = useState<MarketPriceStats | null>(null);
-  const [areaStats, setAreaStats] = useState<MarketPriceStats | null>(null);
-  const [roadStats, setRoadStats] = useState<MarketPriceStats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [roomTypeStats, setRoomTypeStats] = useState<MarketPriceStats | null>(initial?.roomType ?? null);
+  const [areaStats, setAreaStats] = useState<MarketPriceStats | null>(initial?.area ?? null);
+  const [roadStats, setRoadStats] = useState<MarketPriceStats | null>(initial?.road ?? null);
+  const [loading, setLoading] = useState(!initial);
   const { track } = useDetailAsyncLoading();
+  // Tin đã có dữ liệu lấy sẵn → bỏ qua lượt tải đầu (không reset ref: StrictMode chạy effect 2 lần)
+  const prefetchedFor = useRef<string | null>(initial ? String(listing.id) : null);
 
   useEffect(() => {
+    if (prefetchedFor.current === String(listing.id)) return;
     let cancelled = false;
     setLoading(true);
 

@@ -282,6 +282,12 @@ export async function logoutAction() {
   redirect('/login');
 }
 
+/** Đăng xuất rồi quay lại trang đang xem (vd. /maps) — `next` phải là đường dẫn nội bộ. */
+export async function logoutAndReturnAction(formData: FormData) {
+  clearAccessToken();
+  redirect(sanitizeNextPath(String(formData.get('next') ?? '')) ?? '/');
+}
+
 export interface ForgotPasswordState {
   error: string | null;
   message: string | null;

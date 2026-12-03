@@ -10,6 +10,7 @@ import {
   isoToDateInputValue,
   type AdminUsersParsedQuery,
 } from '@/lib/admin-users-query';
+import { FEATURE_API_KEYS } from '@/lib/features';
 import type { AdminUsersListResponse } from '@/app/(admin)/admin/users/fetch-admin-users';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -353,7 +354,7 @@ export function AdminUsersManagement({
                           )}
                         </svg>
                       </button>
-                      {row.accountType === 'ORGANIZATION' ? (
+                      {FEATURE_API_KEYS && row.accountType === 'ORGANIZATION' ? (
                         <button
                           type="button"
                           title="Thay đổi API key"
@@ -449,7 +450,7 @@ export function AdminUsersManagement({
                 )}
               </div>
 
-              {selectedUser.accountType === 'ORGANIZATION' ? (
+              {FEATURE_API_KEYS && selectedUser.accountType === 'ORGANIZATION' ? (
                 <div className="rounded-lg border border-slate-200 p-3">
                   <p className="text-xs text-slate-500">API key tổ chức</p>
                   {selectedUser.apiKeys?.hasKeys ? (

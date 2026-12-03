@@ -6,6 +6,7 @@ import { getPublicListingBySlugCode } from '@/app/actions/user-listings.actions'
 import { getAccessToken } from '@/lib/cookies';
 import { maskContactPhone } from '@/lib/contact-phone';
 import { buildListingPublicPath } from '@/lib/listing-slug';
+import { prefetchListingDetail } from '@/lib/listing-detail-prefetch';
 
 type PageProps = {
   params: { slug: string; code: string };
@@ -47,6 +48,9 @@ export default async function TinDangTroSlugCodePage({ params }: PageProps) {
     ...data.sample,
     contactPhone: maskContactPhone(data.sample.contactPhone, isLoggedIn),
   };
+  // Tiện ích xung quanh, tin gần đây, phân tích giá, đối tác dịch vụ: lấy song song ngay khi render
+  // (backend ~5ms/truy vấn) thay vì 9–14 server action nối đuôi nhau sau khi trang hiện
+  const prefetch = await prefetchListingDetail(data.sample);
 
-  return <RoomListingDetail listing={listing} isLoggedIn={isLoggedIn} />;
+  return <RoomListingDetail listing={listing} isLoggedIn={isLoggedIn} prefetch={prefetch} />;
 }

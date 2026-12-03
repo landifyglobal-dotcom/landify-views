@@ -17,7 +17,7 @@ export const SELECTABLE_POSTER_ROLES = [
 export type SelectablePosterRole = (typeof SELECTABLE_POSTER_ROLES)[number];
 
 export const POSTER_ROLE_LABELS: Record<PosterRole, string> = {
-  [POSTER_ROLE.KHACH]: 'Khách',
+  [POSTER_ROLE.KHACH]: 'Khách lẻ',
   [POSTER_ROLE.CHU_NHA]: 'Chủ nhà',
   [POSTER_ROLE.MOI_GIOI]: 'Môi giới',
   [POSTER_ROLE.DANG_THUE]: 'Đang thuê',

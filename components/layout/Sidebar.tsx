@@ -17,6 +17,14 @@ export async function Sidebar() {
     !isOrganizationAccount && organizationMemberships.length > 0;
   const isOrganizationLeader = isOrganizationLeaderFromProfile(profile);
   const showReportsNav = profile ? await hasMyReportsAction() : false;
+  // Vai trò đã xác thực (chỉ 1: Chủ nhà HOẶC Môi giới) → mục menu mở modal "Thông tin vai trò" thay vì trang xác thực
+  const posterRole = String(profile?.posterRole || '').toLowerCase();
+  const verifiedRoleLabel =
+    posterRole === 'chu_nha'
+      ? 'Chủ nhà'
+      : posterRole === 'moi_gioi' && (profile?.brokerLevel ?? 0) >= 1
+        ? profile?.brokerLevelLabel || 'Môi giới'
+        : null;
 
   return (
     <SidebarClient
@@ -25,6 +33,7 @@ export async function Sidebar() {
       isOrganizationMember={isOrganizationMember}
       isOrganizationLeader={isOrganizationLeader}
       showReportsNav={showReportsNav}
+      verifiedRoleLabel={verifiedRoleLabel}
       logoutAction={logoutAction}
     />
   );

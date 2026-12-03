@@ -1,6 +1,7 @@
 'use client';
 
 import type { Map as MapboxMap, Marker } from 'mapbox-gl';
+import { createBrandPinElement } from '@/lib/map-marker';
 import { useEffect, useRef, useState } from 'react';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { CAN_THO_MAP_MAX_BOUNDS, CAN_THO_MAP_MIN_ZOOM } from '@/lib/sample-room-listings';
@@ -98,24 +99,6 @@ function ensureRadiusLayers(map: MapboxMap) {
   }
 }
 
-function createPinElement(color = '#115E59'): HTMLDivElement {
-  // SVG pin (không dùng CSS rotate) để neo không lệch khi zoom.
-  const el = document.createElement('div');
-  el.style.cssText = [
-    'width: 28px',
-    'height: 36px',
-    'display: block',
-    'pointer-events: auto',
-    'cursor: pointer',
-    'line-height: 0',
-  ].join(';');
-  el.innerHTML = `<svg width="28" height="36" viewBox="0 0 28 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M14 1.5C7.65 1.5 2.5 6.65 2.5 13c0 8.25 9.1 18.9 10.4 20.35a1.5 1.5 0 002.2 0C16.4 31.9 25.5 21.25 25.5 13 25.5 6.65 20.35 1.5 14 1.5z" fill="${color}" stroke="#fff" stroke-width="2"/>
-    <circle cx="14" cy="13" r="4.2" fill="#fff"/>
-  </svg>`;
-  return el;
-}
-
 function createAmenityPinElement(): HTMLDivElement {
   const el = document.createElement('div');
   el.style.cssText = [
@@ -185,7 +168,8 @@ export function ListingLocationMap({
       map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left');
 
       const marker = new mapboxgl.Marker({
-        element: createPinElement(),
+        // Ghim thương hiệu (public/assets/png/icon-1024.png)
+        element: createBrandPinElement(32),
         anchor: 'bottom',
       })
         .setLngLat([lng, lat])

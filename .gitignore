@@ -9,3 +9,6 @@ pnpm-debug.log*
 .DS_Store
 data/user-listings.json
 public/uploads/
+
+# Giấy tờ KYC (CCCD, chứng chỉ) — lưu đĩa riêng, KHÔNG commit
+/storage/

@@ -62,9 +62,17 @@ export function displayStatus(a: { status: ArticleStatus; publishedAt: string | 
 }
 
 /** URL công khai của site (không có / cuối) */
+/** Tên miền chính thức của site khi triển khai */
+export const PRODUCTION_SITE_URL = 'https://landify.vn';
+
+/**
+ * URL công khai của site (sitemap, robots, canonical, og:image, link chia sẻ).
+ * Ưu tiên NEXT_PUBLIC_SITE_URL; thiếu thì production = https://landify.vn, dev = localhost:3001.
+ */
 export function siteUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  return (raw && /^https?:\/\//.test(raw) ? raw : 'http://localhost:3001').replace(/\/+$/, '');
+  const fallback = process.env.NODE_ENV === 'production' ? PRODUCTION_SITE_URL : 'http://localhost:3001';
+  return (raw && /^https?:\/\//.test(raw) ? raw : fallback).replace(/\/+$/, '');
 }
 
 export function articlePath(slug: string) {

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   formatVnd,
@@ -10,12 +10,14 @@ import {
   type SampleRoomListing,
 } from '@/lib/sample-room-listings';
 import { buildListingPublicPath } from '@/lib/listing-slug';
+import type { ListingDetailPrefetch } from '@/lib/listing-detail-prefetch';
 import {
   formatListingPostedAgo,
   formatListingTitleTiming,
   getListingValidityKind,
   LISTING_VALIDITY_META,
   shouldShowBedrooms,
+  shouldShowUnitDetails,
 } from '@/lib/user-listings';
 import {
   ListingLocationMap,
@@ -27,6 +29,7 @@ import { ListingContactCard } from '@/components/listings/ListingContactCard';
 import { ListingNearbyAmenities } from '@/components/listings/ListingNearbyAmenities';
 import { ReportListingButton } from '@/components/listings/ReportListingButton';
 import { ListingPriceInsights } from '@/components/listings/ListingPriceInsights';
+import { ListingServicePartners } from '@/components/service-partners/ListingServicePartners';
 import { NearbyListingCardsSkeleton } from '@/components/listings/ListingDetailSkeletons';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { useDetailAsyncLoading } from '@/components/loading/useDetailAsyncLoading';
@@ -48,6 +51,7 @@ import { ListingRichDescription } from '@/components/listings/ListingRichDescrip
 import { ListingZonesSection } from '@/components/listings/ListingZonesSection';
 import { vacancyLabel } from '@/lib/listing-zones';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
+import { depositSummary, rentalTermRows } from '@/lib/rental-terms';
 
 const FAVORITES_STORAGE_KEY = 'landifi-map-favorites';
 
@@ -318,12 +322,18 @@ function StatCell({ label, value }: { label: string; value: string }) {
 export function RoomListingDetail({
   listing,
   isLoggedIn = false,
+  prefetch = null,
 }: {
   listing: SampleRoomListing;
   isLoggedIn?: boolean;
+  /** Dữ liệu chỉ-đọc lấy sẵn trên server — các khối không phải gọi server action khi mở trang */
+  prefetch?: ListingDetailPrefetch | null;
 }) {
+  // Điều kiện thuê: cọc kèm số tiền ước tính khi tin không ghi tiền cọc cụ thể
+  // Cọc hiển thị gộp ở ô "Tiền cọc" (depositSummary) — không lặp trong Điều kiện thuê
+  const rentalTerms = rentalTermRows(listing, { omitDeposit: true });
   const [nearbyMapPlaces, setNearbyMapPlaces] = useState<NearbyPlaceAroundItem[]>([]);
-  const [nearbyRadiusKm, setNearbyRadiusKm] = useState(3);
+  const [nearbyRadiusKm, setNearbyRadiusKm] = useState(prefetch?.radiusKm ?? 3);
   const onActiveNearbyPlaces = useCallback((places: NearbyPlaceAroundItem[], radiusKm: number) => {
     setNearbyMapPlaces(places);
     setNearbyRadiusKm(radiusKm);
@@ -350,7 +360,7 @@ export function RoomListingDetail({
   const [isFavorite, setIsFavorite] = useState(false);
   const [shareHint, setShareHint] = useState<string | null>(null);
   const [suggested, setSuggested] = useState<SuggestedListingItem[]>([]);
-  const [nearbyListings, setNearbyListings] = useState<NearbyListingItem[]>([]);
+  const [nearbyListings, setNearbyListings] = useState<NearbyListingItem[]>(prefetch?.nearbyListings ?? []);
   const [nearbyListingsPending, setNearbyListingsPending] = useState(false);
   const { track } = useDetailAsyncLoading();
   const { logDetailView, logClick } = useListingDetailAnalytics();
@@ -408,9 +418,23 @@ export function RoomListingDetail({
     track,
   ]);
 
+  // Tin gần đây theo bán kính — gồm dữ liệu lấy sẵn; đổi bán kính qua lại không gọi lại API
+  const nearbyCacheRef = useRef(
+    new Map<string, NearbyListingItem[]>(
+      prefetch?.nearbyListings ? [[`${listing.id}:${prefetch.radiusKm}`, prefetch.nearbyListings]] : [],
+    ),
+  );
+
   useEffect(() => {
     if (!isValidListingMapCoords(listing.lat, listing.lng)) {
       setNearbyListings([]);
+      setNearbyListingsPending(false);
+      return;
+    }
+    const key = `${listing.id}:${nearbyRadiusKm}`;
+    const cached = nearbyCacheRef.current.get(key);
+    if (cached) {
+      setNearbyListings(cached);
       setNearbyListingsPending(false);
       return;
     }
@@ -425,6 +449,7 @@ export function RoomListingDetail({
           limit: 6,
           excludeListingId: listing.id,
         });
+        nearbyCacheRef.current.set(key, items);
         if (!cancelled) setNearbyListings(items);
       } finally {
         if (!cancelled) setNearbyListingsPending(false);
@@ -627,10 +652,12 @@ export function RoomListingDetail({
                         value={listing.bedrooms != null ? String(listing.bedrooms) : '—'}
                       />
                     ) : null}
-                    <StatCell
-                      label="WC"
-                      value={listing.bathrooms != null ? String(listing.bathrooms) : '—'}
-                    />
+                    {shouldShowUnitDetails(listing) ? (
+                      <StatCell
+                        label="WC"
+                        value={listing.bathrooms != null ? String(listing.bathrooms) : '—'}
+                      />
+                    ) : null}
                   </dl>
                 </div>
               </div>
@@ -659,7 +686,7 @@ export function RoomListingDetail({
               </h2>
               <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
-                  ['Tiền cọc', formatVnd(listing.deposit)],
+                  ['Tiền cọc', depositSummary(listing, formatVnd)],
                   [
                     'Phí DV',
                     listing.serviceFee > 0 ? `${formatVnd(listing.serviceFee)}/tháng` : 'Không',
@@ -677,6 +704,20 @@ export function RoomListingDetail({
                 ))}
               </dl>
             </section>
+
+            {rentalTerms.length > 0 ? (
+              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:p-5">
+                <h2 className="detail-h2">Điều kiện thuê</h2>
+                <dl className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {rentalTerms.map((row) => (
+                    <div key={row.key} className="rounded-xl border border-teal-100 bg-teal-50/60 px-3 py-2.5">
+                      <dt className="detail-eyebrow">{row.label}</dt>
+                      <dd className="mt-0.5 text-sm font-bold text-slate-800">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ) : null}
 
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:p-5">
               <h2 className="detail-h2">
@@ -705,9 +746,14 @@ export function RoomListingDetail({
               listingId={listing.id}
               fallbackNearby={listing.nearby}
               onActivePlacesChange={onActiveNearbyPlaces}
+              initialItems={prefetch?.nearbyPlaces ?? null}
+              initialRadiusKm={prefetch?.radiusKm}
             />
 
-            <ListingPriceInsights listing={listing} />
+            <ListingPriceInsights listing={listing} initial={prefetch?.priceInsights ?? null} />
+
+            {/* Đối tác vận chuyển / sửa chữa / lắp đặt hoạt động tại phường của tin */}
+            <ListingServicePartners wardId={listing.wardId} initial={prefetch?.servicePartners ?? null} />
           </div>
 
           <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">

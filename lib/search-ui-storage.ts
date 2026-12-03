@@ -29,6 +29,11 @@ export type PersistedMapSearch = {
   onlyFavorites: boolean;
   mapCenter?: { lng: number; lat: number };
   mapZoom?: number;
+  /**
+   * URL (pathname + search) lúc lưu. Bộ lọc nằm trong URL — chỉ khôi phục trạng thái phiên
+   * (ghim, vùng vẽ, tìm nhanh, sắp xếp…) khi tải lại đúng URL này; vào URL khác thì bắt đầu mới.
+   */
+  href?: string;
 };
 
 export type PersistedBrowseSearch = {

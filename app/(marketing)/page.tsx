@@ -1,3 +1,4 @@
+import { filterTopicGlyph, Glyph } from '@/components/icons/FilterIcons';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -611,8 +612,9 @@ export default async function HomePage() {
               {filterLabels.map((label) => (
                 <span
                   key={label}
-                  className="inline-flex rounded-full border border-teal-100 bg-[var(--home-sky)] px-3 py-1.5 text-xs font-semibold text-[var(--home-ink)]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-teal-100 bg-[var(--home-sky)] py-1.5 pr-3 pl-2 text-xs font-semibold text-[var(--home-ink)]"
                 >
+                  <Glyph name={filterTopicGlyph(label)} className="h-4 w-4 text-[#0F766E]" />
                   {label}
                 </span>
               ))}
@@ -719,7 +721,7 @@ export default async function HomePage() {
             Bắt đầu tìm phòng tại Cần Thơ
           </h2>
           <p className="max-w-lg text-sm leading-6 text-teal-50 sm:text-[15px]">
-            Dành cho người thuê — và cho chủ trọ / môi giới muốn đăng tin có vị trí chính xác,
+            Dành cho người thuê — và cho chủ nhà / môi giới muốn đăng tin có vị trí chính xác,
             được kiểm duyệt.
           </p>
           <div className="flex flex-wrap justify-center gap-3">

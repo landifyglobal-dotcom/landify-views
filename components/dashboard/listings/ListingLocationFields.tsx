@@ -1,5 +1,7 @@
 'use client';
 
+import { formFieldCls, formInputCls, formLabelTextCls } from '@/components/dashboard/listings/form-styles';
+import { createBrandPinElement } from '@/lib/map-marker';
 import {
   getDistinctRoadNamesByWardAction,
   getNearestRoadNameAction,
@@ -26,9 +28,8 @@ import type { Map as MapboxMap, Marker } from 'mapbox-gl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-const inputClass =
-  'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100';
-const labelClass = 'block space-y-1.5 text-sm';
+const inputClass = formInputCls;
+const labelClass = formFieldCls;
 
 type WardOption = { id: string; name: string; fullName: string };
 
@@ -52,20 +53,6 @@ function parseCoordPair(raw: string): { lat: number; lng: number } | null {
     return { lat: b, lng: a };
   }
   return { lat: a, lng: b };
-}
-
-function createPinElement(): HTMLDivElement {
-  const el = document.createElement('div');
-  el.style.cssText = [
-    'width: 28px',
-    'height: 28px',
-    'border-radius: 9999px 9999px 9999px 4px',
-    'transform: rotate(-45deg)',
-    'background: #0F766E',
-    'border: 2px solid #fff',
-    'box-shadow: 0 2px 10px rgba(15,23,42,0.35)',
-  ].join(';');
-  return el;
 }
 
 function buildAddressLine(houseNumber: string, streetName: string, wardFull: string, province: string) {
@@ -614,7 +601,8 @@ export function ListingLocationFields({
       map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left');
 
       const marker = new mapboxgl.Marker({
-        element: createPinElement(),
+        // Ghim thương hiệu (public/assets/png/icon-1024.png) — kéo để chỉnh vị trí
+        element: createBrandPinElement(32, { draggable: true }),
         draggable: true,
         anchor: 'bottom',
       })
@@ -696,7 +684,7 @@ export function ListingLocationFields({
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_5.5rem_minmax(0,1.4fr)]">
         <label className={labelClass}>
-          <span className="font-medium text-slate-700">
+          <span className={formLabelTextCls}>
             Phường / Xã *{' '}
             <span className="font-normal text-slate-400">
               {wardsLoading ? '…' : wards.length}
@@ -728,7 +716,7 @@ export function ListingLocationFields({
         </label>
 
         <label className={labelClass}>
-          <span className="font-medium text-slate-700">Số nhà</span>
+          <span className={formLabelTextCls}>Số nhà</span>
           <input
             name="houseNumber"
             value={houseNumber}
@@ -740,7 +728,7 @@ export function ListingLocationFields({
         </label>
 
         <label className={labelClass}>
-          <span className="font-medium text-slate-700">
+          <span className={formLabelTextCls}>
             Tên đường *{' '}
             <span className="font-normal text-slate-400">
               {streetsLoading ? '…' : streetNames.length || '0'}
@@ -777,7 +765,7 @@ export function ListingLocationFields({
 
       {streetSelect === STREET_OTHER_VALUE ? (
         <label className={labelClass}>
-          <span className="font-medium text-slate-700">Nhập tên đường *</span>
+          <span className={formLabelTextCls}>Nhập tên đường *</span>
           <input
             name="streetCustom"
             required
@@ -800,7 +788,7 @@ export function ListingLocationFields({
 
       <div className="space-y-2">
         <label className={labelClass}>
-          <span className="font-medium text-slate-700">Tọa độ (lat, lng) *</span>
+          <span className={formLabelTextCls}>Tọa độ (lat, lng) *</span>
           <input type="hidden" name="lat" value={lat} />
           <input type="hidden" name="lng" value={lng} />
           <input
@@ -834,11 +822,18 @@ export function ListingLocationFields({
           <p className="text-xs text-slate-500">{locationHint}</p>
         ) : null}
 
-        <div className="overflow-hidden rounded-lg border border-slate-200">
+        {/* compact (form đăng tin, trong thẻ p-3.5 / sm:p-4): bản đồ tràn hết bề ngang thẻ — rộng hơn để ghim vị trí */}
+        <div
+          className={
+            compact
+              ? '-mx-3.5 overflow-hidden border-y border-slate-200 sm:-mx-4'
+              : 'overflow-hidden rounded-lg border border-slate-200'
+          }
+        >
           {token ? (
             <div
               ref={mapContainerRef}
-              className={compact ? 'h-56 w-full bg-slate-100' : 'h-64 w-full bg-slate-100 sm:h-72'}
+              className={compact ? 'h-72 w-full bg-slate-100 lg:h-80' : 'h-64 w-full bg-slate-100 sm:h-72'}
             />
           ) : (
             <div className="flex h-32 items-center justify-center bg-slate-100 px-3 text-center text-xs text-slate-500">

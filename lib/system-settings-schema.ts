@@ -5,7 +5,8 @@ export type SystemSettingGroupId =
   | 'upload'
   | 'map_search'
   | 'auth'
-  | 'contact';
+  | 'contact'
+  | 'billing';
 
 export type SystemSettingField = {
   key: string;
@@ -37,6 +38,7 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         type: 'int',
         defaultValue: 30,
         label: 'Số ngày hiệu lực của tin',
+        hint: 'Không còn áp dụng cho tin người dùng — hạn tin theo Gói cước (nhóm "Gói cước & LAND").',
         min: 1,
       },
       {
@@ -44,7 +46,7 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         type: 'int',
         defaultValue: 15,
         label: 'Số ngày gia hạn mỗi lần',
-        hint: 'Số ngày được cộng thêm khi user bấm Gia hạn tin đăng.',
+        hint: 'Chỉ dùng khi admin gia hạn thủ công. Người dùng bấm Gia hạn → hạn tin theo Gói cước đang dùng.',
         min: 1,
         max: 365,
       },
@@ -81,6 +83,7 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         type: 'int',
         defaultValue: 5,
         label: 'Số tin đang hoạt động tối đa / tài khoản',
+        hint: 'Không còn áp dụng — hạn mức tin theo Gói cước (miễn phí cấu hình ở nhóm "Gói cước & LAND").',
         min: 1,
       },
       {
@@ -88,6 +91,49 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         type: 'bool',
         defaultValue: true,
         label: 'Sửa tin có phải duyệt lại không',
+      },
+    ],
+  },
+  {
+    id: 'billing',
+    title: 'Gói cước & LAND',
+    description:
+      'Hạn đơn nạp, tỷ giá tham chiếu và số tin miễn phí khi chưa mua gói (theo vai trò người đăng).',
+    fields: [
+      {
+        key: 'land_vnd_rate',
+        type: 'int',
+        defaultValue: 1000,
+        label: 'Tỷ giá tham chiếu: 1 LAND ≈ bao nhiêu VNĐ',
+        hint: 'Chỉ để ước tính giá trị gói dịch vụ. Số tiền nạp thực tế theo từng Gói nạp.',
+        min: 1,
+      },
+      {
+        key: 'topup_order_expire_minutes',
+        type: 'int',
+        defaultValue: 15,
+        label: 'Đơn nạp tự huỷ sau (phút)',
+        hint: 'Quá hạn chưa thanh toán thì đơn tự huỷ. Tiền đúng mã về muộn vẫn được SePay cộng LAND; người dùng có thể yêu cầu kiểm tra.',
+        min: 5,
+        max: 1440,
+      },
+      {
+        key: 'package_free_listings_landlord',
+        type: 'int',
+        defaultValue: 1,
+        label: 'Tin miễn phí — Chủ nhà / Đang thuê / Khách',
+        hint: 'Tin miễn phí không hết hạn. Gói Chủ nhà 3 – 5 – 10 tin tạo ở trang Gói cước dịch vụ.',
+        min: 0,
+        max: 100,
+      },
+      {
+        key: 'package_free_listings_broker',
+        type: 'int',
+        defaultValue: 0,
+        label: 'Tin miễn phí — Môi giới',
+        hint: '0 = môi giới phải mua gói mới đăng được tin.',
+        min: 0,
+        max: 100,
       },
     ],
   },
@@ -261,6 +307,13 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         defaultValue: '',
         label: 'Facebook URL',
         placeholder: 'https://www.facebook.com/...',
+      },
+      {
+        key: 'social_zalo',
+        type: 'string',
+        defaultValue: '',
+        label: 'Zalo OA URL',
+        placeholder: 'https://zalo.me/...',
       },
       {
         key: 'social_linkedin',

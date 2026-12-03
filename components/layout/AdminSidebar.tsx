@@ -2,6 +2,8 @@
 
 import { logoutAction } from '@/app/actions/auth.actions';
 import { getAdminReviewCountsAction } from '@/app/actions/notifications.actions';
+import { getPendingTopupCountAction } from '@/app/actions/admin-topup.actions';
+import { getPendingServicePartnerCountAction } from '@/app/actions/service-partners.actions';
 import { AppLogo } from '@/components/layout/AppLogo';
 import { ADMIN_BADGES_REFRESH_EVENT } from '@/components/notifications/NotificationsListPanel';
 import { cn } from '@/lib/cn';
@@ -10,21 +12,45 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
 type NavLink = { type: 'link'; href: string; label: string; icon: string };
+type NavChild = {
+  href: string;
+  label: string;
+  /** Tiêu đề phụ hiện phía trên mục này (chia nhóm con dài thành từng phần) */
+  section?: string;
+};
 type NavGroup = {
   type: 'group';
   id: string;
   label: string;
   icon: string;
-  children: Array<{ href: string; label: string }>;
+  children: NavChild[];
 };
-type NavItem = NavLink | NavGroup;
+/** Tiêu đề khu vực trong menu (thu gọn → đường kẻ) */
+type NavSection = { type: 'section'; label: string };
+type NavItem = NavLink | NavGroup | NavSection;
 
 /**
- * Menu admin tổng — gom theo nghiệp vụ (5 mục cấp 1):
- * Dashboard · Tin đăng · Người dùng · Danh mục dữ liệu · Hệ thống.
+ * Menu admin — 3 khu theo tần suất dùng:
+ * Tổng quan (Dashboard, Thống kê) · Vận hành (Tin đăng, Thanh toán, Người dùng, Đối tác dịch vụ) ·
+ * Nội dung & cấu hình (Nội dung, Danh mục dữ liệu, Hệ thống).
  */
 const ADMIN_NAV_ITEMS: NavItem[] = [
+  { type: 'section', label: 'Tổng quan' },
   { type: 'link', href: '/admin', label: 'Dashboard', icon: 'dashboard' },
+  {
+    type: 'group',
+    id: 'stats',
+    label: 'Thống kê',
+    icon: 'chart',
+    children: [
+      { href: '/admin/topup-revenue', label: 'Doanh thu hệ thống' },
+      { href: '/admin/visitor-stats', label: 'Khách truy cập' },
+      { href: '/admin/registration-stats', label: 'Người dùng đăng ký' },
+      { href: '/admin/listing-stats', label: 'Lượt xem & quan tâm tin' },
+    ],
+  },
+
+  { type: 'section', label: 'Vận hành' },
   {
     type: 'group',
     id: 'listings',
@@ -34,18 +60,20 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
       { href: '/admin/listings', label: 'Tin người dùng đăng' },
       { href: '/admin/listings-scraped', label: 'Tin thu thập (cào)' },
       { href: '/admin/reports', label: 'Báo cáo vi phạm' },
-      { href: '/admin/listing-stats', label: 'Thống kê xem & quan tâm' },
     ],
   },
   {
     type: 'group',
-    id: 'content',
-    label: 'Nội dung',
-    icon: 'article',
+    id: 'billing',
+    label: 'Thanh toán',
+    icon: 'wallet',
     children: [
-      { href: '/admin/articles', label: 'Tất cả bài viết' },
-      { href: '/admin/articles/new', label: 'Viết bài mới' },
-      { href: '/admin/articles/categories', label: 'Danh mục bài viết' },
+      { href: '/admin/topup-orders', label: 'Đơn nạp LAND', section: 'Giao dịch' },
+      { href: '/admin/sepay-transactions', label: 'Giao dịch SePay' },
+      { href: '/admin/land-wallets', label: 'Ví LAND & giao dịch' },
+      { href: '/admin/topup-packages', label: 'Gói nạp & khuyến mãi', section: 'Gói & cấu hình' },
+      { href: '/admin/service-packages', label: 'Gói cước dịch vụ' },
+      { href: '/admin/payment-methods', label: 'Cấu hình thanh toán' },
     ],
   },
   {
@@ -56,6 +84,30 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     children: [
       { href: '/admin/users', label: 'Tài khoản' },
       { href: '/admin/listing-users', label: 'Người đăng tin' },
+      { href: '/admin/broker-verifications', label: 'Xác thực chủ nhà / môi giới' },
+    ],
+  },
+  {
+    type: 'group',
+    id: 'partners',
+    label: 'Đối tác dịch vụ',
+    icon: 'partner',
+    children: [
+      { href: '/admin/service-partners', label: 'Hồ sơ & đối tác' },
+      { href: '/admin/service-partner-config', label: 'Loại dịch vụ & gói duy trì' },
+    ],
+  },
+
+  { type: 'section', label: 'Nội dung & cấu hình' },
+  {
+    type: 'group',
+    id: 'content',
+    label: 'Nội dung',
+    icon: 'article',
+    children: [
+      { href: '/admin/articles', label: 'Tất cả bài viết' },
+      { href: '/admin/articles/new', label: 'Viết bài mới' },
+      { href: '/admin/articles/categories', label: 'Danh mục bài viết' },
     ],
   },
   {
@@ -77,6 +129,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: 'settings',
     children: [
       { href: '/admin/notifications', label: 'Thông báo' },
+      { href: '/admin/notifications/broadcasts', label: 'Thông báo hệ thống' },
       { href: '/admin/settings', label: 'Cấu hình hệ thống' },
     ],
   },
@@ -116,6 +169,15 @@ function NavIcon({ name, className }: { name: string; className?: string }) {
         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="1.8" />
         <circle cx="9" cy="7" r="4" stroke="currentColor" strokeWidth="1.8" />
         <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (name === 'partner') {
+    // Hộp đồ nghề — đối tác dịch vụ (vận chuyển, sửa chữa, lắp đặt…)
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={c}>
+        <rect x="3" y="8" width="18" height="12" rx="2" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18M10 13v2h4v-2" stroke="currentColor" strokeWidth="1.8" />
       </svg>
     );
   }
@@ -199,6 +261,15 @@ function NavIcon({ name, className }: { name: string; className?: string }) {
       </svg>
     );
   }
+  if (name === 'wallet') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={c}>
+        <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="4" y="8" width="16" height="11" rx="2" stroke="currentColor" strokeWidth="1.8" />
+        <circle cx="16" cy="13.5" r="1.3" fill="currentColor" />
+      </svg>
+    );
+  }
   if (name === 'settings') {
     return (
       <svg viewBox="0 0 24 24" fill="none" className={c}>
@@ -239,13 +310,19 @@ export function AdminSidebar() {
     let alive = true;
     const load = () => {
       if (document.hidden) return;
-      getAdminReviewCountsAction()
-        .then((counts) => {
+      Promise.all([
+        getAdminReviewCountsAction(),
+        getPendingTopupCountAction().catch(() => 0),
+        getPendingServicePartnerCountAction().catch(() => 0),
+      ])
+        .then(([counts, pendingTopups, pendingPartners]) => {
           if (!alive) return;
           setBadges({
             '/admin/listings': counts.pendingListings,
             '/admin/reports': counts.pendingReports,
             '/admin/notifications': counts.unreadNotifications,
+            '/admin/topup-orders': pendingTopups,
+            '/admin/service-partners': pendingPartners,
           });
         })
         .catch(() => undefined);
@@ -362,14 +439,24 @@ export function AdminSidebar() {
           </div>
         </div>
 
-        {!collapsed ? (
-          <p className="mb-3 px-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Điều hướng quản trị
-          </p>
-        ) : null}
-
         <nav className="flex-1 space-y-1 overflow-y-auto">
-          {ADMIN_NAV_ITEMS.map((item) => {
+          {ADMIN_NAV_ITEMS.map((item, index) => {
+            if (item.type === 'section') {
+              return collapsed ? (
+                index > 0 ? <div key={`s-${item.label}`} className="mx-3 my-2 border-t border-slate-200" /> : null
+              ) : (
+                <p
+                  key={`s-${item.label}`}
+                  className={cn(
+                    'px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400',
+                    index > 0 ? 'pt-4' : 'pt-1',
+                  )}
+                >
+                  {item.label}
+                </p>
+              );
+            }
+
             if (item.type === 'link') {
               const active = isPathActive(pathname, item.href);
               return (
@@ -448,15 +535,25 @@ export function AdminSidebar() {
 
                 {expanded ? (
                   <div className="ml-2 space-y-1 border-l border-slate-200 pl-2">
-                    {item.children.map((child) => {
+                    {item.children.map((child, childIndex) => {
                       // Chỉ tô mục khớp dài nhất (vd. /admin/articles/new không tô cả /admin/articles)
                       const bestHref = item.children
                         .filter((c) => isPathActive(pathname, c.href))
                         .reduce<string | null>((best, c) => (!best || c.href.length > best.length ? c.href : best), null);
                       const active = child.href === bestHref;
                       return (
+                        <div key={child.href}>
+                          {child.section ? (
+                            <p
+                              className={cn(
+                                'px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400',
+                                childIndex > 0 ? 'pt-2' : 'pt-0.5',
+                              )}
+                            >
+                              {child.section}
+                            </p>
+                          ) : null}
                         <Link
-                          key={child.href}
                           href={child.href}
                           onClick={() => setMobileOpen(false)}
                           className={cn(
@@ -469,6 +566,7 @@ export function AdminSidebar() {
                           <span className="min-w-0 truncate">{child.label}</span>
                           <CountBadge count={badges[child.href] ?? 0} inverted={active} />
                         </Link>
+                        </div>
                       );
                     })}
                   </div>

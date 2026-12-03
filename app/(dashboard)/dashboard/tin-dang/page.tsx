@@ -6,15 +6,15 @@ import {
   getSpecialAmenitiesForListingForm,
 } from '@/app/actions/admin-amenities.actions';
 import { getRoomTypesForListingForm } from '@/app/actions/admin-room-types.actions';
-import {
-  getListingRenewalDaysAction,
-  getMyUserListings,
-} from '@/app/actions/user-listings.actions';
+import { getMyUserListings } from '@/app/actions/user-listings.actions';
+import { getMyBillingAction } from '@/app/actions/package-billing.actions';
 import { getMyProfile } from '@/app/actions/profile.actions';
+import { NotificationBanner } from '@/components/ui/NotificationToast';
+import { describeEntitlement, formatDate } from '@/lib/billing';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-type SearchParams = { tab?: string };
+type SearchParams = { tab?: string; loi?: string };
 
 export default async function UserListingsPage({ searchParams }: { searchParams?: SearchParams }) {
   const profile = await getMyProfile();
@@ -22,10 +22,15 @@ export default async function UserListingsPage({ searchParams }: { searchParams?
 
   const tab = searchParams?.tab === 'dang-tin' ? 'dang-tin' : 'danh-sach';
 
-  const [listings, renewalDays] =
-    tab === 'danh-sach'
-      ? await Promise.all([getMyUserListings(), getListingRenewalDaysAction()])
-      : [[], 15];
+  const [listings, billing] = await Promise.all([
+    tab === 'danh-sach' ? getMyUserListings() : Promise.resolve([]),
+    getMyBillingAction(),
+  ]);
+  const ent = billing.data?.entitlement ?? null;
+  const used = billing.data?.usedListings ?? 0;
+  const renewHint = ent ? (ent.expiresAt ? `đến ${formatDate(ent.expiresAt)}` : 'không thời hạn') : undefined;
+  const quotaFull = ent ? used >= ent.maxListings : false;
+  const renewError = String(searchParams?.loi ?? '').trim().slice(0, 300);
   const [amenityGroups, specialAmenities, rentalConditions, roomTypeOptions] =
     tab === 'dang-tin'
       ? await Promise.all([
@@ -54,6 +59,26 @@ export default async function UserListingsPage({ searchParams }: { searchParams?
           </Link>
         ) : null}
       </div>
+
+      {renewError ? <NotificationBanner tone="error" message={renewError} /> : null}
+      {ent ? (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-sm ${
+            quotaFull ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-700'
+          }`}
+        >
+          <span>
+            <strong>
+              {used}/{ent.maxListings} tin
+            </strong>{' '}
+            · {describeEntitlement(ent)}
+            {quotaFull ? ' — đã dùng hết suất, mua / nâng gói để đăng thêm.' : ''}
+          </span>
+          <Link href="/dashboard/billing" className="font-semibold text-teal-700 hover:underline">
+            {ent.isFree ? 'Mua gói' : 'Gia hạn / đổi gói'}
+          </Link>
+        </div>
+      ) : null}
 
       <nav className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
         <Link
@@ -86,7 +111,7 @@ export default async function UserListingsPage({ searchParams }: { searchParams?
           lockedPosterRole={profile.posterRole ?? null}
         />
       ) : (
-        <UserListingsTable listings={listings} renewalDays={renewalDays} />
+        <UserListingsTable listings={listings} renewHint={renewHint} />
       )}
     </div>
   );
