@@ -41,6 +41,8 @@ type MapMobileDrawerProps = {
   onOpenFavorites: () => void;
   /** Mở lại hướng dẫn sử dụng bản đồ */
   onOpenGuide?: () => void;
+  /** SOS: gọi nhanh 113/114/115, Công an / Cứu hộ gần nhất */
+  onOpenSos?: () => void;
 };
 
 const ICON = {
@@ -162,6 +164,7 @@ export function MapMobileDrawer({
   onOpenSearchAlerts,
   onOpenFavorites,
   onOpenGuide,
+  onOpenSos,
 }: MapMobileDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -258,6 +261,17 @@ export function MapMobileDrawer({
 
       {/* Các mục */}
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pt-4 pb-2" aria-label="Điều hướng bản đồ">
+        {onOpenSos ? (
+          <div className="mb-3 rounded-2xl bg-rose-50/70 ring-1 ring-rose-100">
+            <DrawerItem
+              icon={<span className="text-[12px] font-black tracking-tight">SOS</span>}
+              tone="rose"
+              title="SOS · Hỗ trợ khẩn cấp"
+              hint="Gọi 113 / 114 / 115, Công an, cứu hộ gần bạn"
+              onClick={run(onOpenSos)}
+            />
+          </div>
+        ) : null}
         <p className="px-3 pb-1.5 text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase">Tài khoản</p>
         <MapAccountDrawerEntry account={account} onOpen={run(onOpenAccount)} />
         {account ? (

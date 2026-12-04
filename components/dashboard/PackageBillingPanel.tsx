@@ -13,7 +13,7 @@ import {
   formatDuration,
   formatLand,
   formatVnd,
-  LAND_TX_LABELS,
+  landTxLabel,
   PACKAGE_GROUP_HINTS,
   PACKAGE_GROUP_LABELS,
   posterRoleLabel,
@@ -855,7 +855,7 @@ export function PackageBillingPanel({
                     {formatDate(t.createdAt, true)}
                   </td>
                   <td className="px-5 py-2.5">
-                    <span className="font-medium text-slate-800">{LAND_TX_LABELS[t.type] ?? t.type}</span>
+                    <span className="font-medium text-slate-800">{landTxLabel(t)}</span>
                     {t.note ? <span className="block text-xs text-slate-500">{t.note}</span> : null}
                   </td>
                   <td

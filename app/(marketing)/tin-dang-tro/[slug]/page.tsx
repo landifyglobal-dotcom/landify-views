@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
+import { getPublicAmenityCatalog } from '@/app/actions/admin-amenities.actions';
 import { RoomListingDetail } from '@/components/listings/RoomListingDetail';
 import { getPublicListing } from '@/app/actions/user-listings.actions';
 import { getAccessToken } from '@/lib/cookies';
@@ -56,7 +57,7 @@ export default async function TinDangTroLegacySlugPage({ params }: PageProps) {
 
   const isLoggedIn = Boolean(getAccessToken());
   const sample = mapNestListingToSample(raw);
-  const prefetch = await prefetchListingDetail(sample);
+  const [prefetch, amenityCatalog] = await Promise.all([prefetchListingDetail(sample), getPublicAmenityCatalog()]);
   return (
     <RoomListingDetail
       listing={{
@@ -65,6 +66,7 @@ export default async function TinDangTroLegacySlugPage({ params }: PageProps) {
       }}
       isLoggedIn={isLoggedIn}
       prefetch={prefetch}
+      amenityCatalog={amenityCatalog}
     />
   );
 }

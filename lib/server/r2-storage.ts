@@ -88,6 +88,18 @@ export function isR2Enabled(): boolean {
   return readConfig() !== null;
 }
 
+/**
+ * URL có phải file do hệ thống lưu (R2 hoặc /uploads khi dev) dưới thư mục `root` không —
+ * vd. chỉ nhận video tin đăng đã tải lên qua Landify, không nhận link video ngoài.
+ */
+export function isStoredMediaUrl(url: string, root: R2Root): boolean {
+  const u = url.trim();
+  if (!u || u.includes('..')) return false;
+  const publicUrl = (process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (publicUrl && u.startsWith(`${publicUrl}/${root}/`)) return true;
+  return u.startsWith(`/uploads/${root}/`);
+}
+
 /** Chuẩn hoá key: chỉ cho ký tự an toàn, không có '..' hay '/' đầu. */
 function normalizeKey(root: R2Root, subPath: string): string {
   const parts = subPath

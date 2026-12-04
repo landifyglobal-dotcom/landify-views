@@ -5,6 +5,7 @@ import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { getAccessToken } from '@/lib/cookies';
 import { MARKETING_NAV_LINKS as NAV_LINKS } from '@/lib/marketing-nav';
+import { NavDropdown } from '@/components/layout/NavDropdown';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 
 /** Khung trang tin tức: header thương hiệu + footer (dùng cho danh sách, bài viết, danh mục). */
@@ -27,6 +28,11 @@ export function NewsShell({ children }: { children: ReactNode }) {
           <nav className="ml-2 hidden flex-1 items-center justify-center gap-6 text-sm font-semibold md:flex lg:gap-8">
             {NAV_LINKS.map((link) => {
               const active = link.href === '/tin-tuc';
+              if (link.children) {
+                return (
+                  <NavDropdown key={link.href} link={link} className="text-[#115E59] transition hover:text-[#0F766E]" />
+                );
+              }
               return (
                 <Link
                   key={link.href}

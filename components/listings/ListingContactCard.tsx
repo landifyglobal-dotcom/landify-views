@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 
 import { ReportListingButton } from '@/components/listings/ReportListingButton';
 import { ListingAppointmentForm } from '@/components/listings/ListingAppointmentForm';
@@ -39,6 +39,40 @@ type ListingContactCardProps = {
   compact?: boolean;
   className?: string;
 };
+
+const PhoneIcon = () => (
+  <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
+    <path
+      d="M6.6 2.8 4.9 3.3c-.9.3-1.5 1.1-1.4 2 .4 5.6 5.6 10.8 11.2 11.2.9.1 1.7-.5 2-1.4l.5-1.7a1 1 0 0 0-.6-1.2l-2.6-1a1 1 0 0 0-1.1.3l-.8.9a9 9 0 0 1-4.3-4.3l.9-.8a1 1 0 0 0 .3-1.1l-1-2.6a1 1 0 0 0-1.2-.6Z"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const ChatIcon = () => (
+  <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
+    <path
+      d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 16 14h-6.5L6 16.8V14H4a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 4 4.5Z"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const LockIcon = () => (
+  <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
+    <rect x="4" y="9" width="12" height="8" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
+    <path d="M7 9V6.5a3 3 0 0 1 6 0V9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+);
+
+const NOTICE_HIDDEN_KEY = 'landifi-listing-notice-hidden';
+
+/** Nút gọn dùng chung trong card liên hệ (cao 36px, chữ 13px) */
+const BTN = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition';
 
 function contactInitials(name: string) {
   return (
@@ -129,6 +163,29 @@ export function ListingContactCard({
     Boolean(listing.ownerPublicCode) ||
     (listing.ownerAccountId != null && Number(listing.ownerAccountId) > 0);
 
+  // Lưu ý an toàn: người xem đã đọc có thể thu gọn; nhớ lựa chọn trên trình duyệt cho mọi tin
+  const noticeId = useId();
+  const [noticeHidden, setNoticeHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setNoticeHidden(window.localStorage.getItem(NOTICE_HIDDEN_KEY) === '1');
+    } catch {
+      // ignore
+    }
+  }, []);
+  const toggleNotice = () => {
+    setNoticeHidden((v) => {
+      const next = !v;
+      try {
+        if (next) window.localStorage.setItem(NOTICE_HIDDEN_KEY, '1');
+        else window.localStorage.removeItem(NOTICE_HIDDEN_KEY);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const avatarSize = compact ? 'h-12 w-12' : 'h-14 w-14';
   const shellClass = compact
     ? 'rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_12px_rgba(15,23,42,0.04)]'
@@ -210,11 +267,6 @@ export function ListingContactCard({
                 ✓ {listing.ownerBrokerLevel >= 2 ? 'Môi giới chuyên nghiệp' : 'Môi giới'}
               </p>
             ) : null}
-            {listing.contactAvatarUrl ? (
-              <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#CCFBF1] px-2 py-0.5 text-[10px] font-semibold text-[#115E59]">
-                Có ảnh đại diện
-              </p>
-            ) : null}
           </div>
         </div>
         {hasPosterPage ? (
@@ -241,30 +293,31 @@ export function ListingContactCard({
       </div>
 
       {canRevealPhone ? (
-        <div className="mt-4 flex gap-2">
-          <div className="flex min-w-0 flex-1 overflow-hidden rounded-xl bg-[#115E59]">
+        <div className={`flex gap-2 ${compact ? 'mt-3' : 'mt-4'}`}>
+          <div className="flex h-9 min-w-0 flex-1 overflow-hidden rounded-lg bg-[#115E59] shadow-sm">
             <a
               href={phoneRevealed && phoneDigits ? `tel:${phoneDigits}` : undefined}
               onClick={(e) => {
                 if (!phoneRevealed) e.preventDefault();
               }}
-              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-sm font-semibold text-white transition hover:brightness-110 ${
+              className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 px-2.5 text-[13px] font-semibold text-white tabular-nums transition hover:brightness-110 ${
                 phoneRevealed ? 'cursor-pointer' : 'cursor-default'
               }`}
               aria-label={phoneRevealed ? `Gọi ${displayPhone}` : 'Số điện thoại đang ẩn'}
             >
-              <span className="truncate">Gọi {displayPhone}</span>
+              <PhoneIcon />
+              <span className="truncate">{displayPhone}</span>
             </a>
             <button
               type="button"
               onClick={() => requestReveal('phone')}
               disabled={revealPending}
-              className="flex h-11 w-11 shrink-0 items-center justify-center border-l border-white/20 text-white transition hover:bg-white/10"
+              className="flex w-9 shrink-0 items-center justify-center border-l border-white/20 text-white transition hover:bg-white/10"
               aria-label={phoneRevealed ? 'Ẩn số điện thoại' : 'Hiện số điện thoại'}
               title={phoneRevealed ? 'Ẩn số' : 'Hiện số'}
             >
               {phoneRevealed ? (
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
                   <path
                     d="M3 3l18 18"
                     stroke="currentColor"
@@ -280,7 +333,7 @@ export function ListingContactCard({
                   />
                 </svg>
               ) : (
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
                   <path
                     d="M2.1 12C3.7 7.85 7.8 4.75 12.6 4.75S21.5 7.85 23.1 12c-1.6 4.15-5.7 7.25-10.5 7.25S3.7 16.15 2.1 12Z"
                     stroke="currentColor"
@@ -302,22 +355,25 @@ export function ListingContactCard({
                 requestReveal('zalo');
               }
             }}
-            className="flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
+            className={`${BTN} shrink-0 cursor-pointer border border-slate-200 bg-white text-slate-800 hover:border-[#0068FF]/40 hover:bg-[#F0F6FF] hover:text-[#0068FF]`}
+            title="Nhắn tin qua Zalo"
           >
-            Chat Zalo
+            <ChatIcon />
+            Zalo
           </a>
         </div>
       ) : (
-        <div className="mt-4 flex gap-2">
-          <p className="flex h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-slate-100 px-2 text-sm font-bold tracking-wide text-slate-700">
-            <span className="truncate">
-              Gọi {displayPhone || maskContactPhone(listing.contactPhone, false)}
-            </span>
+        <div className={`flex gap-2 ${compact ? 'mt-3' : 'mt-4'}`}>
+          <p className="flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-2.5 text-[13px] font-bold tracking-wide text-slate-700 tabular-nums">
+            <PhoneIcon />
+            <span className="truncate">{displayPhone || maskContactPhone(listing.contactPhone, false)}</span>
           </p>
           <Link
             href="/login"
-            className="flex h-11 shrink-0 items-center justify-center rounded-xl bg-[#115E59] px-4 text-sm font-semibold text-white transition hover:brightness-110"
+            className={`${BTN} shrink-0 bg-[#115E59] text-white shadow-sm hover:brightness-110`}
+            title="Đăng nhập để xem số điện thoại và nhắn Zalo"
           >
+            <LockIcon />
             Đăng nhập
           </Link>
         </div>
@@ -353,29 +409,74 @@ export function ListingContactCard({
         />
       ) : null}
 
-      <div className={`space-y-3 border-t border-slate-100 pt-4 ${compact ? 'mt-3' : 'mt-4'}`}>
-        <ListingNoticeBox>
-          <span className="font-semibold">Lưu ý:</span> Chỉ đặt cọc khi xác định được chủ nhà và có
-          thỏa thuận biên nhận rõ ràng. Kiểm tra mọi điều khoản và yêu cầu liệt kê tất cả chi phí
-          hàng tháng vào hợp đồng.{' '}
-          <Link
-            href="/ho-tro"
-            className="font-semibold text-amber-800 underline-offset-2 hover:underline"
+      <div className={`border-t border-slate-100 ${compact ? 'mt-3 pt-3' : 'mt-4 pt-3'}`}>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={toggleNotice}
+            aria-expanded={!noticeHidden}
+            aria-controls={noticeId}
+            className="group inline-flex min-w-0 items-center gap-1.5 rounded-md py-1 text-[12px] font-semibold text-amber-800 transition hover:text-amber-900"
+            title={noticeHidden ? 'Hiện lưu ý an toàn' : 'Ẩn lưu ý an toàn'}
           >
-            Xem thêm
-          </Link>
-        </ListingNoticeBox>
-        <ListingNoticeBox>
-          Mọi thông tin liên quan đến tin đăng này chỉ mang tính chất tham khảo. Nếu bạn thấy rằng tin
-          đăng này không đúng hoặc có dấu hiệu lừa đảo, hãy{' '}
-          <ReportListingButton
-            listingId={listing.id}
-            isLoggedIn={isLoggedIn}
-            variant="text-emphasis"
-            label="Báo cáo tin này"
-          />
-          .
-        </ListingNoticeBox>
+            <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-amber-500" fill="none" aria-hidden>
+              <path
+                d="M10 3.2 17.4 16a.9.9 0 0 1-.8 1.4H3.4a.9.9 0 0 1-.8-1.4L10 3.2Z"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+              <path d="M10 8.2v3.6M10 14.4v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            <span className="truncate">Lưu ý an toàn khi thuê</span>
+            <span className="shrink-0 text-[11px] font-medium text-slate-400 group-hover:text-slate-500">
+              {noticeHidden ? 'Hiện' : 'Ẩn'}
+            </span>
+            <svg
+              viewBox="0 0 20 20"
+              className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition ${noticeHidden ? '' : 'rotate-180'}`}
+              fill="none"
+              aria-hidden
+            >
+              <path d="m5.5 8 4.5 4.5L14.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
+          {/* Thu gọn vẫn giữ lối báo cáo tin — hành động an toàn không nên bị ẩn theo */}
+          {noticeHidden ? (
+            <span className="shrink-0 text-[11px]">
+              <ReportListingButton
+                listingId={listing.id}
+                isLoggedIn={isLoggedIn}
+                variant="text-emphasis"
+                label="Báo cáo tin"
+              />
+            </span>
+          ) : null}
+        </div>
+        <div id={noticeId} hidden={noticeHidden} className="mt-2 space-y-3">
+          <ListingNoticeBox>
+            <span className="font-semibold">Lưu ý:</span> Chỉ đặt cọc khi xác định được chủ nhà và có
+            thỏa thuận biên nhận rõ ràng. Kiểm tra mọi điều khoản và yêu cầu liệt kê tất cả chi phí
+            hàng tháng vào hợp đồng.{' '}
+            <Link
+              href="/ho-tro"
+              className="font-semibold text-amber-800 underline-offset-2 hover:underline"
+            >
+              Xem thêm
+            </Link>
+          </ListingNoticeBox>
+          <ListingNoticeBox>
+            Mọi thông tin liên quan đến tin đăng này chỉ mang tính chất tham khảo. Nếu bạn thấy rằng tin
+            đăng này không đúng hoặc có dấu hiệu lừa đảo, hãy{' '}
+            <ReportListingButton
+              listingId={listing.id}
+              isLoggedIn={isLoggedIn}
+              variant="text-emphasis"
+              label="Báo cáo tin này"
+            />
+            .
+          </ListingNoticeBox>
+        </div>
       </div>
     </div>
   );

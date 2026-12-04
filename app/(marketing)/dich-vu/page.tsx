@@ -3,11 +3,17 @@ import {
   getServicePartnerAction,
   getServicePartnersAction,
 } from '@/app/actions/service-partners.actions';
+import {
+  getSupportContactsAction,
+  getSupportContactTypesAction,
+} from '@/app/actions/support-contacts.actions';
 import { PARTNER_PARAM, ServiceDirectoryResults } from '@/components/service-partners/ServiceDirectoryResults';
+import { SupportContactsDirectory } from '@/components/service-partners/SupportContactsDirectory';
 import { CAN_THO_WARDS_NEW_SORTED } from '@/lib/can-tho-admin-units';
 import { resolveWardParamToCode, wardSlugByCode } from '@/lib/cantho-wards-geo-shared';
 import { cn } from '@/lib/cn';
 import { wardName } from '@/lib/service-partners';
+import { SUPPORT_CATEGORY_VALUE, SUPPORT_TYPE_PARAM } from '@/lib/support-contacts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -19,22 +25,35 @@ export const metadata: Metadata = {
 
 const PAGE_SIZE = 12;
 
-type SearchParams = { ward?: string; cat?: string; page?: string; [PARTNER_PARAM]?: string };
+type SearchParams = {
+  ward?: string;
+  cat?: string;
+  page?: string;
+  [PARTNER_PARAM]?: string;
+  [SUPPORT_TYPE_PARAM]?: string;
+};
 
 export default async function ServiceDirectoryPage({ searchParams }: { searchParams: SearchParams }) {
   // ?ward= nhận slug ("ninh-kieu") hoặc mã xã/phường — URL luôn dùng slug
   const wardCode = searchParams.ward ? resolveWardParamToCode(searchParams.ward) : null;
   const ward = Math.trunc(Number(wardCode)) || 0;
   const wardSlug = wardCode ? wardSlugByCode(wardCode) ?? wardCode : '';
-  const cat = Math.trunc(Number(searchParams.cat)) || 0;
+  // Dịch vụ đặc biệt "Hỗ trợ / Cứu hộ": ?cat=ho-tro (&loai=<id phân loại>)
+  const support = searchParams.cat === SUPPORT_CATEGORY_VALUE;
+  const supportType = support ? Math.trunc(Number(searchParams[SUPPORT_TYPE_PARAM])) || 0 : 0;
+  const cat = support ? 0 : Math.trunc(Number(searchParams.cat)) || 0;
   const page = Math.max(1, Math.trunc(Number(searchParams.page)) || 1);
   const openId = Math.trunc(Number(searchParams[PARTNER_PARAM])) || 0;
-  const filtered = ward > 0 || cat > 0;
+  const filtered = ward > 0 || cat > 0 || support;
 
-  const [categories, data, overall] = await Promise.all([
+  const [categories, data, overall, supportTypes, supportData] = await Promise.all([
     getServiceCategoriesAction(),
-    getServicePartnersAction({ wardId: ward || null, categoryIds: cat ? [cat] : [], page, limit: PAGE_SIZE }),
+    support
+      ? Promise.resolve({ items: [], total: 0, page: 1, limit: PAGE_SIZE })
+      : getServicePartnersAction({ wardId: ward || null, categoryIds: cat ? [cat] : [], page, limit: PAGE_SIZE }),
     filtered ? getServicePartnersAction({ page: 1, limit: 1 }) : Promise.resolve(null),
+    support ? getSupportContactTypesAction() : Promise.resolve([]),
+    support ? getSupportContactsAction({ wardId: ward || null, typeId: supportType || null }) : Promise.resolve(null),
   ]);
   const totalAll = overall ? overall.total : data.total;
   const pages = Math.max(1, Math.ceil(data.total / data.limit));
@@ -43,12 +62,14 @@ export default async function ServiceDirectoryPage({ searchParams }: { searchPar
     ? data.items.find((p) => p.id === openId) ?? (await getServicePartnerAction(openId))
     : null;
 
-  const href = (p: { ward?: string; cat?: number; page?: number }) => {
+  const href = (p: { ward?: string; cat?: number | typeof SUPPORT_CATEGORY_VALUE; page?: number; type?: number }) => {
     const sp = new URLSearchParams();
     const w = p.ward ?? wardSlug;
-    const c = p.cat ?? cat;
+    const c = p.cat ?? (support ? SUPPORT_CATEGORY_VALUE : cat);
     if (w) sp.set('ward', w);
     if (c) sp.set('cat', String(c));
+    const t = p.type ?? supportType;
+    if (c === SUPPORT_CATEGORY_VALUE && t) sp.set(SUPPORT_TYPE_PARAM, String(t));
     if ((p.page ?? 1) > 1) sp.set('page', String(p.page));
     const qs = sp.toString();
     return `/dich-vu${qs ? `?${qs}` : ''}`;
@@ -107,8 +128,9 @@ export default async function ServiceDirectoryPage({ searchParams }: { searchPar
             </select>
           </SearchField>
           <SearchField label="Tôi cần" icon="tool">
-            <select name="cat" defaultValue={cat || ''} className={SELECT}>
+            <select name="cat" defaultValue={support ? SUPPORT_CATEGORY_VALUE : cat || ''} className={SELECT}>
               <option value="">Mọi dịch vụ</option>
+              <option value={SUPPORT_CATEGORY_VALUE}>🆘 Hỗ trợ / Cứu hộ</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.icon ? `${c.icon} ` : ''}
@@ -133,8 +155,17 @@ export default async function ServiceDirectoryPage({ searchParams }: { searchPar
         {/* Nhóm dịch vụ */}
         <nav aria-label="Nhóm dịch vụ" className="-mx-4 overflow-x-auto px-4 pb-1">
           <div className="flex w-max gap-2">
-            <CategoryPill href={href({ cat: 0, page: 1 })} active={!cat} icon="✨">
+            <CategoryPill href={href({ cat: 0, page: 1 })} active={!cat && !support} icon="✨">
               Tất cả dịch vụ
+            </CategoryPill>
+            {/* Dịch vụ đặc biệt: danh bạ công an, cứu hộ, UBND, chữa cháy, công chứng… */}
+            <CategoryPill
+              href={href({ cat: SUPPORT_CATEGORY_VALUE, page: 1, type: 0 })}
+              active={support}
+              icon="🆘"
+              tone="support"
+            >
+              Hỗ trợ / Cứu hộ
             </CategoryPill>
             {categories.map((c) => (
               <CategoryPill key={c.id} href={href({ cat: c.id, page: 1 })} active={cat === c.id} icon={c.icon}>
@@ -144,67 +175,79 @@ export default async function ServiceDirectoryPage({ searchParams }: { searchPar
           </div>
         </nav>
 
-        {/* Kết quả */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
-                {data.total.toLocaleString('vi-VN')} đối tác
-                {activeCat ? <span className="text-teal-700"> {activeCat.name.toLowerCase()}</span> : null}
-                {ward ? <span className="text-slate-700"> tại {wardName(ward)}</span> : null}
-              </h2>
-              <p className="text-[13px] text-slate-500">Bấm vào đối tác để xem hồ sơ và bản đồ khu vực hoạt động.</p>
-            </div>
-            {filtered ? (
-              <Link href="/dich-vu" className="text-sm font-semibold text-teal-700 hover:underline">
-                Xoá bộ lọc
-              </Link>
-            ) : null}
-          </div>
+        {support && supportData ? (
+          <SupportContactsDirectory
+            items={supportData.items}
+            types={supportTypes}
+            activeTypeId={supportType}
+            wardLabel={ward ? wardName(ward) : null}
+            typeHref={(t) => href({ cat: SUPPORT_CATEGORY_VALUE, type: t, page: 1 })}
+          />
+        ) : null}
 
-          {data.items.length ? (
-            <ServiceDirectoryResults
-              items={data.items}
-              categories={categories}
-              initialOpen={initialOpen}
-              focusWardId={ward || null}
-            />
-          ) : (
-            <>
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-                <p className="text-4xl" aria-hidden>
-                  🔎
-                </p>
-                <p className="mt-3 font-semibold text-slate-800">Chưa có đối tác phù hợp</p>
-                <p className="mt-1 text-sm text-slate-500">Thử chọn khu vực lân cận hoặc nhóm dịch vụ khác.</p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {ward ? (
-                    <Link
-                      href={href({ ward: '', page: 1 })}
-                      className="rounded-xl px-4 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal-200 hover:bg-teal-50"
-                    >
-                      Xem mọi khu vực
-                    </Link>
-                  ) : null}
-                  {cat ? (
-                    <Link
-                      href={href({ cat: 0, page: 1 })}
-                      className="rounded-xl px-4 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal-200 hover:bg-teal-50"
-                    >
-                      Xem mọi dịch vụ
-                    </Link>
-                  ) : null}
-                </div>
+        {/* Kết quả đối tác (ẩn khi đang xem Hỗ trợ / Cứu hộ) */}
+        {!support ? (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
+                  {data.total.toLocaleString('vi-VN')} đối tác
+                  {activeCat ? <span className="text-teal-700"> {activeCat.name.toLowerCase()}</span> : null}
+                  {ward ? <span className="text-slate-700"> tại {wardName(ward)}</span> : null}
+                </h2>
+                <p className="text-[13px] text-slate-500">Bấm vào đối tác để xem hồ sơ và bản đồ khu vực hoạt động.</p>
               </div>
-              {/* Link chia sẻ tới đối tác ngoài bộ lọc hiện tại vẫn mở được hồ sơ */}
-              {initialOpen ? (
-                <ServiceDirectoryResults items={[]} categories={categories} initialOpen={initialOpen} />
+              {filtered ? (
+                <Link href="/dich-vu" className="text-sm font-semibold text-teal-700 hover:underline">
+                  Xoá bộ lọc
+                </Link>
               ) : null}
-            </>
-          )}
+            </div>
 
-          {pages > 1 ? <Pagination page={page} pages={pages} href={(p) => href({ page: p })} /> : null}
-        </section>
+            {data.items.length ? (
+              <ServiceDirectoryResults
+                items={data.items}
+                categories={categories}
+                initialOpen={initialOpen}
+                focusWardId={ward || null}
+              />
+            ) : (
+              <>
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+                  <p className="text-4xl" aria-hidden>
+                    🔎
+                  </p>
+                  <p className="mt-3 font-semibold text-slate-800">Chưa có đối tác phù hợp</p>
+                  <p className="mt-1 text-sm text-slate-500">Thử chọn khu vực lân cận hoặc nhóm dịch vụ khác.</p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    {ward ? (
+                      <Link
+                        href={href({ ward: '', page: 1 })}
+                        className="rounded-xl px-4 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal-200 hover:bg-teal-50"
+                      >
+                        Xem mọi khu vực
+                      </Link>
+                    ) : null}
+                    {cat ? (
+                      <Link
+                        href={href({ cat: 0, page: 1 })}
+                        className="rounded-xl px-4 py-2 text-sm font-semibold text-teal-800 ring-1 ring-teal-200 hover:bg-teal-50"
+                      >
+                        Xem mọi dịch vụ
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+                {/* Link chia sẻ tới đối tác ngoài bộ lọc hiện tại vẫn mở được hồ sơ */}
+                {initialOpen ? (
+                  <ServiceDirectoryResults items={[]} categories={categories} initialOpen={initialOpen} />
+                ) : null}
+              </>
+            )}
+
+            {pages > 1 ? <Pagination page={page} pages={pages} href={(p) => href({ page: p })} /> : null}
+          </section>
+        ) : null}
 
         {/* Kêu gọi đối tác */}
         <aside className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-teal-700 to-emerald-600 px-6 py-7 text-white sm:px-8">
@@ -277,11 +320,14 @@ function CategoryPill({
   href,
   active,
   icon,
+  tone = 'default',
   children,
 }: {
   href: string;
   active: boolean;
   icon?: string | null;
+  /** support = dịch vụ đặc biệt Hỗ trợ / Cứu hộ (tông đỏ) */
+  tone?: 'default' | 'support';
   children: React.ReactNode;
 }) {
   return (
@@ -291,9 +337,13 @@ function CategoryPill({
       aria-current={active ? 'page' : undefined}
       className={cn(
         'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold transition',
-        active
-          ? 'bg-teal-700 text-white shadow-sm'
-          : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-teal-50 hover:text-teal-800 hover:ring-teal-200',
+        tone === 'support'
+          ? active
+            ? 'bg-rose-600 text-white shadow-sm'
+            : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100'
+          : active
+            ? 'bg-teal-700 text-white shadow-sm'
+            : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-teal-50 hover:text-teal-800 hover:ring-teal-200',
       )}
     >
       {icon ? <span aria-hidden>{icon}</span> : null}

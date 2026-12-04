@@ -498,3 +498,75 @@ export function normalizeAmenityCatalog(raw: unknown): AmenityCatalog {
     rentalPreferences,
   };
 }
+
+// ---------- Hiển thị tiện nghi trên trang chi tiết tin ----------
+
+export type ListingAmenityGroup = {
+  id: string;
+  label: string;
+  /** 'special' tô màu nổi bật (trọ mới xây, ở ghép…); 'rules' là nội quy / đối tượng thuê */
+  tone: 'special' | 'default' | 'rules';
+  items: string[];
+};
+
+const amenityKey = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+
+/**
+ * Xếp tiện nghi của tin theo cấu hình admin: Đặc biệt → từng nhóm (thứ tự nhóm / mục như cấu hình)
+ * → Nội quy & đối tượng (cặp Có/Không, ưu tiên nam/nữ) → Khác (giá trị không có trong cấu hình,
+ * giữ thứ tự người đăng). Mục / nhóm đã tắt vẫn xếp đúng chỗ vì tin cũ có thể còn giá trị đó. Bỏ nhóm rỗng.
+ *
+ * Khớp theo nhãn (không phân biệt hoa thường). Tin cũ lưu nhãn trước khi admin đổi tên
+ * ("Nóng lạnh" → "Máy nóng lạnh", "Camera" → "Camera 24/7") → khớp mục đầu tiên có chứa trọn cụm từ đó.
+ * Chỉ dùng để xếp nhóm / thứ tự — chip vẫn hiện đúng chữ người đăng đã chọn.
+ */
+export function groupListingAmenities(amenities: string[], catalog: AmenityCatalog): ListingAmenityGroup[] {
+  const bySort = <T extends { sortOrder: number }>(list: T[]) => [...list].sort((a, b) => a.sortOrder - b.sortOrder);
+  const sections: Array<Omit<ListingAmenityGroup, 'items'> & { labels: string[] }> = [
+    { id: 'special', label: 'Đặc biệt', tone: 'special', labels: bySort(catalog.specials).map((s) => s.label) },
+    ...bySort(catalog.groups).map((g) => ({
+      id: g.id,
+      label: g.label,
+      tone: 'default' as const,
+      labels: bySort(g.items).map((i) => i.label),
+    })),
+    {
+      id: 'rules',
+      label: 'Nội quy & đối tượng',
+      tone: 'rules',
+      labels: [
+        ...bySort(catalog.rentalPairs).flatMap((p) => [p.allow, p.deny]),
+        ...bySort(catalog.rentalPreferences).map((p) => p.label),
+      ],
+    },
+  ];
+  // Vị trí (nhóm, thứ tự) của từng nhãn cấu hình, theo đúng thứ tự hiển thị
+  const slots: Array<{ key: string; section: number; order: number }> = [];
+  sections.forEach((sec, si) =>
+    sec.labels.forEach((l, li) => slots.push({ key: amenityKey(l), section: si, order: li })),
+  );
+  const exact = new Map<string, (typeof slots)[number]>();
+  for (const slot of slots) if (!exact.has(slot.key)) exact.set(slot.key, slot);
+
+  const placed: Array<Array<{ value: string; order: number }>> = sections.map(() => []);
+  const other: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of amenities) {
+    const value = raw.trim();
+    const key = amenityKey(value);
+    if (!value || seen.has(key)) continue;
+    seen.add(key);
+    const slot = exact.get(key) ?? slots.find((s) => ` ${s.key} `.includes(` ${key} `));
+    if (slot) placed[slot.section].push({ value, order: slot.order });
+    else other.push(value);
+  }
+
+  const out: ListingAmenityGroup[] = sections.map((sec, si) => ({
+    id: sec.id,
+    label: sec.label,
+    tone: sec.tone,
+    items: placed[si].sort((a, b) => a.order - b.order).map((x) => x.value),
+  }));
+  out.push({ id: 'other', label: 'Khác', tone: 'default', items: other });
+  return out.filter((g) => g.items.length > 0);
+}

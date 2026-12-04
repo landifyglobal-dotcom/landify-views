@@ -6,6 +6,7 @@ import { SupportContactChannels } from '@/components/marketing/SupportContactCha
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { getAccessToken } from '@/lib/cookies';
 import { MARKETING_NAV_LINKS as NAV_LINKS } from '@/lib/marketing-nav';
+import { NavDropdown } from '@/components/layout/NavDropdown';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 import { SUPPORT_EXPLORE as EXPLORE, SUPPORT_FAQS as FAQS, SUPPORT_HOW_TO_USE as HOW_TO_USE } from '@/lib/support-content';
 
@@ -64,6 +65,15 @@ export default function SupportPage() {
           <nav className="ml-2 hidden flex-1 items-center justify-center gap-6 text-sm font-semibold md:flex lg:gap-8">
             {NAV_LINKS.map((link) => {
               const active = link.href === '/ho-tro';
+              if (link.children) {
+                return (
+                  <NavDropdown
+                    key={link.href}
+                    link={link}
+                    className="text-[var(--home-ink)] transition hover:text-[var(--home-blue)]"
+                  />
+                );
+              }
               return (
                 <Link
                   key={link.href}

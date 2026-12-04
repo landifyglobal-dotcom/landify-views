@@ -16,6 +16,7 @@ import { SPECIAL_AMENITIES } from '@/lib/user-listings';
 import type { MapNearbyPlace } from '@/lib/map-nearby-places';
 import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
 import { MARKETING_NAV_LINKS as NAV_LINKS } from '@/lib/marketing-nav';
+import { NavDropdown } from '@/components/layout/NavDropdown';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 
 const RoomListingsMap = dynamic(
@@ -155,7 +156,7 @@ export function PosterListingsView({
 
   return (
     <div className="min-h-screen bg-[#f4f7f6] text-slate-900">
-      <header className="border-b border-slate-200/80 bg-white/90 backdrop-blur">
+      <header className="relative z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href="/" className="shrink-0" aria-label="Trang chủ">
             <Image
@@ -168,15 +169,23 @@ export function PosterListingsView({
             />
           </Link>
           <nav className="hidden items-center gap-1 sm:flex">
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                {link.label}
-              </Link>
-            ))}
+            {NAV_LINKS.map((link) =>
+              link.children ? (
+                <NavDropdown
+                  key={link.href}
+                  link={link}
+                  className="rounded-lg py-1.5 pl-2.5 pr-1 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                />
+              ) : (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                >
+                  {link.label}
+                </Link>
+              ),
+            )}
           </nav>
           <Link
             href="/tin-dang-tro"

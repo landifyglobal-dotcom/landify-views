@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
+import { NavDropdown } from '@/components/layout/NavDropdown';
 import { HeroWardsCountMap } from '@/components/marketing/HeroWardsCountMap';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
@@ -427,7 +428,9 @@ export default async function HomePage() {
 
           <nav className="ml-2 hidden flex-1 items-center justify-center gap-6 text-sm font-semibold md:flex lg:gap-8">
             {NAV_LINKS.map((link) =>
-              link.href.startsWith('#') ? (
+              link.children ? (
+                <NavDropdown key={link.href} link={link} className="home-nav-link" />
+              ) : link.href.startsWith('#') ? (
                 <a key={link.href} href={link.href} className="home-nav-link">
                   {link.label}
                 </a>
@@ -447,12 +450,14 @@ export default async function HomePage() {
               >
                 Tin
               </Link>
-              <Link
-                href="/maps"
-                className="rounded-md px-1.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[var(--home-ink)]/80 min-[380px]:px-2"
-              >
-                Bản đồ
-              </Link>
+              {NAV_LINKS.filter((l) => l.children).map((link) => (
+                <NavDropdown
+                  key={link.href}
+                  link={link}
+                  align="right"
+                  className="rounded-md py-1.5 pl-1.5 text-xs font-semibold whitespace-nowrap text-[var(--home-ink)]/80 min-[380px]:pl-2"
+                />
+              ))}
             </nav>
             <PostListingButton
               isLoggedIn={isLoggedIn}

@@ -91,8 +91,23 @@ async function amenityLabels(): Promise<string[]> {
  * redirect()/notFound() trong page chỉ là chuyển hướng phía trình duyệt + HTTP 200.
  * Xử lý ở đây để Google nhận 301 (slug phụ, sai thứ tự, ?ward= cũ) và 404 thật (slug lạ).
  */
+/** Trang tĩnh dưới /maps (không phải slug SEO) — bỏ qua kiểm tra slug */
+const MAPS_STATIC_PATHS = new Set(['/maps/dich-vu-cong', '/maps/dich-vu-cong/khan-cap']);
+/** Đường dẫn cũ → mới (giữ query, vd. ?loai=) */
+const MAPS_MOVED_PATHS = new Map([['/maps/khan-cap', '/maps/dich-vu-cong/khan-cap']]);
+
 async function checkMapsRoute(request: NextRequest): Promise<NextResponse | null> {
   const { pathname, searchParams } = request.nextUrl;
+  const cleanPath = pathname.replace(/\/+$/, '');
+  if (MAPS_STATIC_PATHS.has(cleanPath)) return null;
+  const movedTo = MAPS_MOVED_PATHS.get(cleanPath);
+  if (movedTo) {
+    const url = request.nextUrl.clone();
+    url.pathname = movedTo;
+    const res = NextResponse.redirect(url, 301);
+    res.headers.set('Cache-Control', 'public, max-age=3600');
+    return res;
+  }
   if (searchParams.get('poster')) return null;
   const segments = pathname.split('/').filter(Boolean).slice(1); // bỏ 'maps'
   const query = Object.fromEntries(searchParams.entries());

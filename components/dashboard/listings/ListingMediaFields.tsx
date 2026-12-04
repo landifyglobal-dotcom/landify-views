@@ -1,7 +1,16 @@
 'use client';
 
-import { MAX_IMAGES, detectReviewPlatform, type ListingReviewPlatform } from '@/lib/listing-media';
+import {
+  ALLOWED_VIDEO_EXT,
+  MAX_IMAGES,
+  MAX_VIDEO_SIZE_BYTES,
+  extractReviewUrl,
+  normalizeReviewLink,
+  type ListingReviewPlatform,
+} from '@/lib/listing-media';
+import { shrinkImageForUpload, uploadListingMedia } from '@/lib/listing-media-upload';
 import { formInputCls, formLabelTextCls } from '@/components/dashboard/listings/form-styles';
+import { ToastNotification } from '@/components/ui/NotificationToast';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 type LocalImage = {
@@ -11,6 +20,29 @@ type LocalImage = {
   previewUrl: string;
   file?: File;
   remoteUrl?: string;
+  /** Ảnh chọn từ máy tải lên ngay khi chọn (không gửi file qua server action — giới hạn 1MB) */
+  upload?: { progress: number; error?: string };
+};
+
+/** Video phòng: 1 video / tin, tải lên ngay khi chọn */
+type LocalVideo = {
+  url?: string;
+  previewUrl: string;
+  name?: string;
+  upload?: { progress: number; error?: string };
+};
+
+const VIDEO_MAX_MB = Math.round(MAX_VIDEO_SIZE_BYTES / 1024 / 1024);
+const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+
+const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+type MediaToast = { message: string; title: string; tone: 'success' | 'error' | 'info'; key: number };
+
+/** Ảnh / video tải lên mới nằm trên máy chủ — chỉ gắn vào tin khi người đăng bấm lưu / gửi tin */
+const SAVE_HINT = 'Nhớ bấm lưu / gửi tin để cập nhật vào tin đăng.';
+const revokeBlob = (url?: string) => {
+  if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
 };
 
 type ReviewItem = {
@@ -43,9 +75,11 @@ export const ListingMediaFields = forwardRef<
   {
     initialImages?: Array<{ url: string; priority: number }>;
     initialReviews?: Array<{ platform: ListingReviewPlatform; url: string }>;
+    /** Video đã tải lên trước đó (sửa tin) */
+    initialVideoUrl?: string | null;
     onPreviewChange?: (urls: string[]) => void;
   }
->(function ListingMediaFields({ initialImages = [], initialReviews = [], onPreviewChange }, ref) {
+>(function ListingMediaFields({ initialImages = [], initialReviews = [], initialVideoUrl, onPreviewChange }, ref) {
   const [images, setImages] = useState<LocalImage[]>(() =>
     reindexPriorities(
       [...initialImages]
@@ -58,7 +92,6 @@ export const ListingMediaFields = forwardRef<
         })),
     ),
   );
-  const [urlDraft, setUrlDraft] = useState('');
   const [reviews, setReviews] = useState<ReviewItem[]>(() =>
     initialReviews.map((item, index) => ({
       id: `init-rev-${index}`,
@@ -67,9 +100,27 @@ export const ListingMediaFields = forwardRef<
     })),
   );
   const [reviewDraft, setReviewDraft] = useState('');
+  const [video, setVideo] = useState<LocalVideo | null>(() =>
+    initialVideoUrl?.trim() ? { url: initialVideoUrl.trim(), previewUrl: initialVideoUrl.trim() } : null,
+  );
   const [localError, setLocalError] = useState<string | null>(null);
+  const [toast, setToast] = useState<MediaToast | null>(null);
+  const notify = (message: string, tone: MediaToast['tone'] = 'success', title = 'Hình ảnh & video') =>
+    setToast({ message, tone, title, key: Date.now() });
   const imagesRef = useRef(images);
   const reviewsRef = useRef(reviews);
+  const videoRef = useRef(video);
+  /** Huỷ lượt tải đang chạy khi người dùng gỡ file */
+  const uploadsRef = useRef(new Map<string, AbortController>());
+
+  useEffect(() => {
+    videoRef.current = video;
+  }, [video]);
+
+  useEffect(() => {
+    const uploads = uploadsRef.current;
+    return () => uploads.forEach((ctrl) => ctrl.abort());
+  }, []);
 
   useEffect(() => {
     imagesRef.current = images;
@@ -92,10 +143,18 @@ export const ListingMediaFields = forwardRef<
     appendToFormData(formData: FormData, opts?: { allowEmpty?: boolean }) {
       const currentImages = imagesRef.current;
       const currentReviews = reviewsRef.current;
+      const currentVideo = videoRef.current;
       const allowEmpty = Boolean(opts?.allowEmpty);
 
+      if (currentImages.some((img) => img.upload && !img.upload.error) || (currentVideo?.upload && !currentVideo.upload.error)) {
+        return { error: 'Ảnh / video đang tải lên — vui lòng đợi tải xong rồi lưu.' };
+      }
+      if (currentImages.some((img) => img.upload?.error)) {
+        return { error: 'Có ảnh tải lên bị lỗi — hãy xóa ảnh đó và thêm lại.' };
+      }
+
       if (currentImages.length < 1 && !allowEmpty) {
-        return { error: 'Cần ít nhất 1 ảnh (upload hoặc URL).' };
+        return { error: 'Cần ít nhất 1 ảnh — nhấn “+ Thêm ảnh” để tải ảnh lên.' };
       }
 
       const invalid = currentImages.find((img) => !img.file && !img.remoteUrl);
@@ -110,6 +169,9 @@ export const ListingMediaFields = forwardRef<
       formData.delete('imagesOrdered');
       formData.delete('coverIndex');
       formData.delete('reviewLinks');
+      // Đánh dấu form có gửi phần media: video / link review rỗng nghĩa là "đã gỡ", không phải "giữ cũ"
+      formData.set('mediaFieldsSent', '1');
+      formData.set('videoUrl', currentVideo?.url && !currentVideo.upload ? currentVideo.url : '');
 
       const fileItems = currentImages.filter((img) => Boolean(img.file));
       const urlItems = currentImages.filter((img) => img.remoteUrl && !img.file);
@@ -147,7 +209,7 @@ export const ListingMediaFields = forwardRef<
         const next = prev.map((img, index) => {
           const remoteUrl = clean[index];
           if (!remoteUrl) return img;
-          if (img.file) URL.revokeObjectURL(img.previewUrl);
+          revokeBlob(img.previewUrl);
           return {
             id: img.id,
             priority: index,
@@ -171,6 +233,34 @@ export const ListingMediaFields = forwardRef<
     },
   }));
 
+  const patchImage = (id: string, patch: Partial<LocalImage>) =>
+    setImages((prev) => prev.map((img) => (img.id === id ? { ...img, ...patch } : img)));
+
+  /** Thu nhỏ (ảnh lớn) rồi tải lên ngay; xong thì ảnh thành URL đã lưu như ảnh dán link */
+  /** 'ok' | thông báo lỗi | null (người dùng gỡ ảnh khi đang tải) */
+  const uploadImage = async (id: string, original: File): Promise<'ok' | string | null> => {
+    const ctrl = new AbortController();
+    uploadsRef.current.set(id, ctrl);
+    try {
+      const file = await shrinkImageForUpload(original);
+      const url = await uploadListingMedia(
+        file,
+        'image',
+        (progress) => patchImage(id, { upload: { progress } }),
+        ctrl.signal,
+      );
+      patchImage(id, { remoteUrl: url, file: undefined, upload: undefined });
+      return 'ok';
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return null;
+      const message = (err as Error)?.message || 'Tải ảnh lên thất bại.';
+      patchImage(id, { upload: { progress: 0, error: message } });
+      return message;
+    } finally {
+      uploadsRef.current.delete(id);
+    }
+  };
+
   const addFiles = (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     setLocalError(null);
@@ -180,59 +270,82 @@ export const ListingMediaFields = forwardRef<
       setLocalError(`Tối đa ${MAX_IMAGES} ảnh.`);
       return;
     }
-    const slice = incoming.slice(0, room);
-    setImages((prev) => {
-      const start = prev.length;
-      const next = slice.map((file, i) => ({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        priority: start + i,
-        file,
-        previewUrl: URL.createObjectURL(file),
-      }));
-      return reindexPriorities([...prev, ...next]);
+    const added = incoming.slice(0, room).map((file) => ({
+      id: newId(),
+      priority: 0,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      upload: { progress: 0 },
+    }));
+    setImages((prev) => reindexPriorities([...prev, ...added]));
+    // Cả lượt chọn xong (thành công / lỗi) → 1 toast tóm tắt, không hiện dồn mỗi ảnh 1 cái
+    void Promise.all(added.map((item) => uploadImage(item.id, item.file))).then((results) => {
+      const done = results.filter((r) => r === 'ok').length;
+      const failed = results.filter((r): r is string => r !== null && r !== 'ok');
+      if (failed.length > 0) {
+        notify(
+          done > 0
+            ? `Đã tải lên ${done} ảnh, ${failed.length} ảnh lỗi: ${failed[0]} Xóa ảnh lỗi và thêm lại.`
+            : `${failed.length} ảnh tải lên bị lỗi: ${failed[0]}`,
+          'error',
+          'Tải ảnh chưa xong',
+        );
+      } else if (done > 0) {
+        notify(`Đã tải lên ${done} ảnh. ${SAVE_HINT}`);
+      }
     });
   };
 
-  const addUrlImage = () => {
-    const url = urlDraft.trim();
-    if (!url) return;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        setLocalError('URL ảnh phải bắt đầu bằng http(s).');
-        return;
-      }
-    } catch {
-      setLocalError('URL ảnh không hợp lệ.');
-      return;
-    }
-    if (images.length >= MAX_IMAGES) {
-      setLocalError(`Tối đa ${MAX_IMAGES} ảnh.`);
-      return;
-    }
-    if (images.some((img) => img.remoteUrl === url)) {
-      setLocalError('URL ảnh này đã được thêm.');
-      return;
-    }
+  const addVideo = async (fileList: FileList | null) => {
+    const file = fileList?.[0];
+    if (!file) return;
     setLocalError(null);
-    setImages((prev) =>
-      reindexPriorities([
-        ...prev,
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          priority: prev.length,
-          remoteUrl: url,
-          previewUrl: url,
-        },
-      ]),
-    );
-    setUrlDraft('');
+    const ext = (file.name.match(/\.[^.]+$/)?.[0] || '').toLowerCase();
+    if (!ALLOWED_VIDEO_EXT.has(ext)) {
+      setLocalError('Video phải là mp4, webm hoặc mov.');
+      return;
+    }
+    if (file.size > MAX_VIDEO_SIZE_BYTES) {
+      setLocalError(`Video tối đa ${VIDEO_MAX_MB}MB — hãy cắt ngắn hoặc nén video trước khi tải.`);
+      return;
+    }
+    uploadsRef.current.get('video')?.abort();
+    revokeBlob(videoRef.current?.previewUrl);
+    const ctrl = new AbortController();
+    uploadsRef.current.set('video', ctrl);
+    setVideo({ previewUrl: URL.createObjectURL(file), name: file.name, upload: { progress: 0 } });
+    try {
+      const url = await uploadListingMedia(
+        file,
+        'video',
+        (progress) => setVideo((v) => (v?.upload ? { ...v, upload: { progress } } : v)),
+        ctrl.signal,
+      );
+      setVideo((v) => (v ? { ...v, url, upload: undefined } : v));
+      notify(`Đã tải video lên. ${SAVE_HINT}`);
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return;
+      const message = (err as Error)?.message || 'Tải video lên thất bại.';
+      setVideo((v) => (v ? { ...v, upload: { progress: 0, error: message } } : v));
+      notify(message, 'error', 'Tải video chưa xong');
+    } finally {
+      if (uploadsRef.current.get('video') === ctrl) uploadsRef.current.delete('video');
+    }
+  };
+
+  const removeVideo = () => {
+    uploadsRef.current.get('video')?.abort();
+    uploadsRef.current.delete('video');
+    revokeBlob(video?.previewUrl);
+    setVideo(null);
+    notify(`Đã gỡ video. ${SAVE_HINT}`, 'info');
   };
 
   const removeImage = (id: string) => {
+    uploadsRef.current.get(id)?.abort();
+    uploadsRef.current.delete(id);
     setImages((prev) => {
-      const target = prev.find((img) => img.id === id);
-      if (target?.file) URL.revokeObjectURL(target.previewUrl);
+      revokeBlob(prev.find((img) => img.id === id)?.previewUrl);
       return reindexPriorities(prev.filter((img) => img.id !== id));
     });
   };
@@ -262,13 +375,14 @@ export const ListingMediaFields = forwardRef<
   };
 
   const addReviewLink = () => {
-    const url = reviewDraft.trim();
-    if (!url) return;
-    const platform = detectReviewPlatform(url);
-    if (!platform) {
-      setLocalError('Link review phải là TikTok hoặc YouTube hợp lệ.');
+    if (!reviewDraft.trim()) return;
+    // Chấp nhận cả nội dung "Chia sẻ" của app (chữ + link) và link thiếu https:// — cùng chuẩn hoá với server
+    const link = normalizeReviewLink(reviewDraft);
+    if (!link) {
+      setLocalError('Không tìm thấy link YouTube hoặc TikTok trong nội dung vừa nhập.');
       return;
     }
+    const { platform, url } = link;
     if (reviews.some((r) => r.url === url)) {
       setLocalError('Link này đã được thêm.');
       return;
@@ -283,6 +397,7 @@ export const ListingMediaFields = forwardRef<
       { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, platform, url },
     ]);
     setReviewDraft('');
+    notify(`Đã thêm video ${platformLabel(platform)}. ${SAVE_HINT}`);
   };
 
   return (
@@ -293,7 +408,7 @@ export const ListingMediaFields = forwardRef<
             Hình ảnh phòng <span className="text-rose-500">*</span>
           </p>
           <p className="text-[11px] text-slate-500">
-            #0 = đại diện · kéo thứ tự bằng ↑↓ · tối đa {MAX_IMAGES}
+            #0 = đại diện · kéo thứ tự bằng ↑↓ · tối đa {MAX_IMAGES} · ảnh lớn tự thu nhỏ khi tải
           </p>
         </div>
         <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:bg-slate-50">
@@ -324,6 +439,29 @@ export const ListingMediaFields = forwardRef<
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={img.previewUrl} alt="" className="h-full w-full object-cover" />
+
+                {img.upload ? (
+                  <div
+                    className={`absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-2 text-center ${
+                      img.upload.error ? 'bg-rose-950/75' : 'bg-slate-900/55'
+                    }`}
+                    role="status"
+                  >
+                    {img.upload.error ? (
+                      <span className="text-[10px] leading-tight font-semibold text-white">{img.upload.error}</span>
+                    ) : (
+                      <>
+                        <span className="text-[11px] font-bold text-white tabular-nums">{img.upload.progress}%</span>
+                        <span className="h-1 w-4/5 overflow-hidden rounded-full bg-white/30">
+                          <span
+                            className="block h-full rounded-full bg-white transition-[width]"
+                            style={{ width: `${img.upload.progress}%` }}
+                          />
+                        </span>
+                      </>
+                    )}
+                  </div>
+                ) : null}
 
                 <span
                   className={`absolute left-1 top-1 rounded px-1 py-0.5 text-[10px] font-bold text-white ${
@@ -379,47 +517,89 @@ export const ListingMediaFields = forwardRef<
         </div>
       ) : (
         <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-5 text-center text-xs text-slate-500">
-          Chưa có ảnh — nhấn “+ Thêm ảnh” hoặc dán URL.
+          Chưa có ảnh — nhấn “+ Thêm ảnh” để tải ảnh từ máy lên.
         </div>
       )}
 
-      <div className="flex gap-2">
-        <input
-          type="url"
-          value={urlDraft}
-          onChange={(e) => setUrlDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              addUrlImage();
-            }
-          }}
-          placeholder="Dán URL ảnh…"
-          className={inputClass}
-        />
-        <button
-          type="button"
-          onClick={addUrlImage}
-          className="h-9 shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:bg-slate-50"
-        >
-          Thêm URL
-        </button>
+      <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className={formLabelTextCls}>Video phòng</p>
+            <p className="text-[11px] text-slate-500">
+              1 video mp4 / webm / mov, tối đa {VIDEO_MAX_MB}MB · tin có video được gắn nhãn và lọc riêng
+            </p>
+          </div>
+          <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-semibold text-slate-800 hover:bg-slate-50">
+            {video ? 'Đổi video' : '+ Tải video'}
+            <input
+              type="file"
+              accept={VIDEO_ACCEPT}
+              className="hidden"
+              onChange={(e) => {
+                void addVideo(e.target.files);
+                e.currentTarget.value = '';
+              }}
+            />
+          </label>
+        </div>
+        {video ? (
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-start">
+            <video
+              src={video.previewUrl}
+              controls
+              preload="metadata"
+              playsInline
+              className="aspect-video w-full max-w-sm rounded-md bg-black"
+            />
+            <div className="min-w-0 flex-1 space-y-1.5 text-xs">
+              {video.name ? <p className="truncate font-medium text-slate-700">{video.name}</p> : null}
+              {video.upload?.error ? (
+                <p className="text-rose-600">{video.upload.error}</p>
+              ) : video.upload ? (
+                <div role="status">
+                  <p className="text-slate-600 tabular-nums">Đang tải lên… {video.upload.progress}%</p>
+                  <span className="mt-1 block h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-200">
+                    <span
+                      className="block h-full rounded-full bg-teal-600 transition-[width]"
+                      style={{ width: `${video.upload.progress}%` }}
+                    />
+                  </span>
+                </div>
+              ) : (
+                <p className="font-medium text-emerald-700">Đã tải lên</p>
+              )}
+              <button type="button" onClick={removeVideo} className="font-semibold text-rose-600 hover:underline">
+                Gỡ video
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="rounded-md border border-slate-200 bg-slate-50/80 p-2.5">
-        <p className={formLabelTextCls}>Review TikTok / YouTube</p>
+        <p className={formLabelTextCls}>Video YouTube / TikTok</p>
         <div className="mt-1.5 flex gap-2">
           <input
-            type="url"
+            type="text"
+            inputMode="url"
+            autoComplete="off"
             value={reviewDraft}
             onChange={(e) => setReviewDraft(e.target.value)}
+            onPaste={(e) => {
+              // Dán cả đoạn chia sẻ ("Phòng đẹp https://vt.tiktok.com/… - TikTok") → chỉ giữ lại link
+              const url = extractReviewUrl(e.clipboardData.getData('text'));
+              if (!url) return;
+              e.preventDefault();
+              setReviewDraft(url);
+              setLocalError(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
                 addReviewLink();
               }
             }}
-            placeholder="Link TikTok hoặc YouTube…"
+            placeholder="Dán link TikTok hoặc YouTube…"
             className={inputClass}
           />
           <button
@@ -447,7 +627,10 @@ export const ListingMediaFields = forwardRef<
                 <span className="min-w-0 flex-1 truncate text-slate-600">{item.url}</span>
                 <button
                   type="button"
-                  onClick={() => setReviews((prev) => prev.filter((r) => r.id !== item.id))}
+                  onClick={() => {
+                    setReviews((prev) => prev.filter((r) => r.id !== item.id));
+                    notify(`Đã gỡ link ${platformLabel(item.platform)}. ${SAVE_HINT}`, 'info');
+                  }}
                   className="shrink-0 font-semibold text-rose-600 hover:underline"
                 >
                   Gỡ
@@ -459,6 +642,14 @@ export const ListingMediaFields = forwardRef<
       </div>
 
       {localError ? <p className="text-xs text-rose-600">{localError}</p> : null}
+
+      <ToastNotification
+        message={toast?.message}
+        title={toast?.title}
+        tone={toast?.tone}
+        showKey={toast?.key}
+        durationMs={toast?.tone === 'error' ? 6000 : 3200}
+      />
     </div>
   );
 });

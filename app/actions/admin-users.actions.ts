@@ -3,6 +3,7 @@
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { revalidatePath } from 'next/cache';
+import type { ListingAutoApproveInfo } from '@/components/admin/ListingAutoApproveDialog';
 
 const API_BASE_URL = getNestApiBaseUrl();
 
@@ -69,6 +70,75 @@ export async function updateAdminUserRoleAction(
     return { ok: true, error: null, message: 'Cập nhật quyền thành công' };
   } catch {
     return { ok: false, error: 'Không thể cập nhật quyền', message: null };
+  }
+}
+
+/**
+ * Bật / tắt duyệt tin tự động cho người đăng đã ký cam kết với admin (chỉ ADMIN).
+ * Bật: tin tạo mới / cập nhật của người này được duyệt ngay, không vào hàng chờ kiểm duyệt.
+ */
+export async function setListingAutoApproveAction(
+  _prevState: AdminUserRoleActionState = INITIAL_STATE,
+  formData: FormData,
+): Promise<AdminUserRoleActionState> {
+  const accessToken = getAccessToken();
+  if (!accessToken) {
+    return { ok: false, error: 'Chưa đăng nhập', message: null };
+  }
+  const accountId = Number(formData.get('accountId') ?? 0);
+  if (!accountId || !Number.isFinite(accountId)) {
+    return { ok: false, error: 'accountId không hợp lệ', message: null };
+  }
+  const enabled = String(formData.get('enabled') ?? '') === '1';
+  const note = String(formData.get('note') ?? '')
+    .trim()
+    .slice(0, 500);
+  if (enabled && String(formData.get('committed') ?? '') !== '1') {
+    return {
+      ok: false,
+      error: 'Xác nhận người đăng đã ký cam kết với admin trước khi bật.',
+      message: null,
+    };
+  }
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/account/admin/users/${accountId}/listing-auto-approve`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ enabled, note }),
+        cache: 'no-store',
+      },
+    );
+    if (!response.ok) {
+      let message = `Lỗi ${response.status}`;
+      if (response.status === 403) message = 'Chỉ ADMIN được cấp quyền duyệt tin tự động.';
+      try {
+        const payload = await response.json();
+        if (response.status !== 403) {
+          if (typeof payload?.message === 'string') message = payload.message;
+          else if (Array.isArray(payload?.message) && payload.message[0]) {
+            message = String(payload.message[0]);
+          }
+        }
+      } catch {
+        // ignore
+      }
+      return { ok: false, error: message, message: null };
+    }
+    revalidatePath('/admin/listing-users');
+    revalidatePath('/admin/users');
+    return {
+      ok: true,
+      error: null,
+      message: enabled ? 'Đã bật duyệt tin tự động' : 'Đã tắt duyệt tin tự động',
+    };
+  } catch {
+    return { ok: false, error: 'Không thể cập nhật duyệt tin tự động', message: null };
   }
 }
 
@@ -234,6 +304,7 @@ export type AdminUserDetail = {
   authProvider: string;
   accountType: string;
   role: string;
+  listingAutoApprove?: ListingAutoApproveInfo;
   createdAt: string;
   updatedAt: string;
 };

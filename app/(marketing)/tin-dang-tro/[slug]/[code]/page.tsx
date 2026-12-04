@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 
 import { RoomListingDetail } from '@/components/listings/RoomListingDetail';
 import { getPublicListingBySlugCode } from '@/app/actions/user-listings.actions';
+import { getPublicAmenityCatalog } from '@/app/actions/admin-amenities.actions';
 import { getAccessToken } from '@/lib/cookies';
 import { maskContactPhone } from '@/lib/contact-phone';
 import { buildListingPublicPath } from '@/lib/listing-slug';
@@ -50,7 +51,9 @@ export default async function TinDangTroSlugCodePage({ params }: PageProps) {
   };
   // Tiện ích xung quanh, tin gần đây, phân tích giá, đối tác dịch vụ: lấy song song ngay khi render
   // (backend ~5ms/truy vấn) thay vì 9–14 server action nối đuôi nhau sau khi trang hiện
-  const prefetch = await prefetchListingDetail(data.sample);
+  const [prefetch, amenityCatalog] = await Promise.all([prefetchListingDetail(data.sample), getPublicAmenityCatalog()]);
 
-  return <RoomListingDetail listing={listing} isLoggedIn={isLoggedIn} prefetch={prefetch} />;
+  return (
+    <RoomListingDetail listing={listing} isLoggedIn={isLoggedIn} prefetch={prefetch} amenityCatalog={amenityCatalog} />
+  );
 }

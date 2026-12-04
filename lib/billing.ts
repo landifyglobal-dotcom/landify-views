@@ -64,6 +64,14 @@ export const LAND_TX_LABELS: Record<string, string> = {
   ADJUST: 'Điều chỉnh',
 };
 
+/** Nhãn giao dịch LAND: phân biệt gia hạn tin / hoàn LAND (ghi chung loại PURCHASE / ADJUST) */
+export function landTxLabel(t: { type: string; note?: string | null }): string {
+  const note = t.note?.trim() ?? '';
+  if (t.type === 'PURCHASE' && /^Gia hạn tin\b/.test(note)) return 'Gia hạn tin';
+  if (t.type === 'ADJUST' && note.startsWith('[hoàn #')) return 'Hoàn LAND';
+  return LAND_TX_LABELS[t.type] ?? t.type;
+}
+
 export type LandTransaction = {
   id: number;
   type: string;

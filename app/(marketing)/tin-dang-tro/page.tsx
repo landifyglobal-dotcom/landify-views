@@ -3,14 +3,26 @@ import { RoomListingsBrowse } from '@/components/listings/RoomListingsBrowse';
 import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
 import { getPublicListings } from '@/app/actions/user-listings.actions';
 import { getAccessToken } from '@/lib/cookies';
+import { describeBrowseQuery, parseBrowseUrlQuery } from '@/lib/listing-keywords';
 
-export const metadata: Metadata = {
-  title: 'Tin đăng trọ Cần Thơ | LANDIFI',
-  description:
-    'Danh sách tin đăng phòng trọ tại Cần Thơ: tìm kiếm theo từ khóa, lọc giá, diện tích, loại phòng, khu vực và tiện nghi.',
-};
+type PageProps = { searchParams: Record<string, string | string[] | undefined> };
 
-export default async function TinDangTroPage() {
+const DEFAULT_TITLE = 'Tin đăng trọ Cần Thơ | LANDIFI';
+const DEFAULT_DESCRIPTION =
+  'Danh sách tin đăng phòng trọ tại Cần Thơ: tìm kiếm theo từ khóa, lọc giá, diện tích, loại phòng, khu vực và tiện nghi.';
+
+export function generateMetadata({ searchParams }: PageProps): Metadata {
+  // Danh sách đã lọc từ từ khoá tin đăng (vd ?phuong=Ninh Kiều&gia=2000000-3000000) → tiêu đề theo bộ lọc
+  const query = parseBrowseUrlQuery(searchParams);
+  const label = query ? describeBrowseQuery(query) : null;
+  if (!label) return { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION };
+  return {
+    title: `${label} — Tin đăng trọ Cần Thơ | LANDIFI`,
+    description: `Tin đăng ${label.toLocaleLowerCase('vi')} tại Cần Thơ. ${DEFAULT_DESCRIPTION}`,
+  };
+}
+
+export default async function TinDangTroPage({ searchParams }: PageProps) {
   const [listings, amenityFilters] = await Promise.all([
     getPublicListings({ limit: 100 }),
     getAmenityFilterGroupsForPublic(),
@@ -25,6 +37,7 @@ export default async function TinDangTroPage() {
       coverImage: _ci,
       imageItems: _ii,
       reviewLinks: _rl,
+      videoUrl: _vu,
       isNewlyBuilt: _nb,
       mapPriority: _mp,
       street: _st,
@@ -41,6 +54,7 @@ export default async function TinDangTroPage() {
         isLoggedIn={isLoggedIn}
         amenityFilterGroups={amenityFilters.groups}
         specialAmenityLabels={amenityFilters.specialLabels}
+        urlQuery={parseBrowseUrlQuery(searchParams)}
       />
     </>
   );

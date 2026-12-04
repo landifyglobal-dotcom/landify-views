@@ -1,5 +1,6 @@
 'use client';
 
+import { ListingCodeChip } from '@/components/listings/ListingCodeChip';
 import { ListingRichDescription } from '@/components/listings/ListingRichDescription';
 import { stripListingDescription } from '@/lib/listing-description';
 import {
@@ -361,6 +362,7 @@ export function AdminListingDetailPanel({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
+                <ListingCodeChip code={listing.code} />
                 <h2 className="text-base font-semibold leading-snug text-slate-900">
                   {listing.title}
                 </h2>
@@ -390,7 +392,6 @@ export function AdminListingDetailPanel({
               </div>
               <p className="mt-1 text-[11px] text-slate-500">
                 Tin #{listing.id}
-                {listing.code ? ` · ${listing.code}` : ''}
                 {listing.slug ? ` · /${listing.slug}` : ''}
               </p>
               {listing.listingSource === 'scraped' ? (
@@ -760,7 +761,7 @@ export function AdminListingDetailPanel({
             <Field label="Giá thuê" value={formatVnd(listing.price)} emphasize />
             <Field label="Đặt cọc" value={depositSummary(listing, formatVnd)} />
             <Field label="Điện" value={`${formatVnd(listing.electricPrice)}/kWh`} />
-            <Field label="Nước" value={formatVnd(listing.waterPrice)} />
+            <Field label="Nước" value={`${formatVnd(listing.waterPrice)}/m³`} />
             <Field label="Phí dịch vụ" value={formatVnd(listing.serviceFee)} />
             <Field
               label="Người đăng"
@@ -1017,7 +1018,8 @@ export function AdminListingDetailPanel({
               Duyệt hiển thị
             </button>
           )}
-          {listing.status !== 'rejected' && (
+          {/* Tin đã duyệt & đang hiển thị: không từ chối (muốn gỡ thì dùng Tắt hiển thị / Tạm ẩn) */}
+          {listing.status !== 'rejected' && !(listing.status === 'active' && isActive) && (
             <button
               type="button"
               disabled={pending}

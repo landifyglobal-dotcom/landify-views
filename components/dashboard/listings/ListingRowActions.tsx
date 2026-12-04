@@ -60,36 +60,74 @@ function SubmitButton({
   );
 }
 
+/**
+ * Gia hạn tính phí: cộng `days` ngày, trừ `priceLand` LAND trong ví (`balance` = số dư hiện tại, null = chưa rõ).
+ * Nút chỉ hiện trong `windowDays` ngày cuối trước khi tin hết hạn (hoặc khi đã hết hạn).
+ */
+export type ListingRenewalOffer = { days: number; priceLand: number; windowDays: number; balance: number | null };
+
+const fmtLand = (n: number) => `${n.toLocaleString('vi-VN')} LAND`;
+
 /** Mọi thao tác của 1 tin hiện sẵn. Tin hết hạn đưa "Gia hạn" lên đầu. */
 export function ListingRowActions({
   id,
+  code,
   title,
   isMultiZone,
   canRenew,
-  renewHint,
+  renewal,
   renewFirst = false,
 }: {
   id: string;
+  code?: string;
   title: string;
   isMultiZone: boolean;
   canRenew: boolean;
-  /** Mô tả hạn mới theo gói cước, vd "đến 29/12/2026" / "không thời hạn" */
-  renewHint: string;
+  renewal: ListingRenewalOffer;
   renewFirst?: boolean;
 }) {
-  const renew = canRenew ? (
-    <form action={renewUserListingAction} className="flex flex-1 sm:flex-none">
+  const { days, priceLand, balance } = renewal;
+  const paid = priceLand > 0;
+  const short = paid && balance !== null && balance < priceLand;
+  const priceLabel = paid ? fmtLand(priceLand) : 'miễn phí';
+
+  const renew = !canRenew ? null : short ? (
+    // Không đủ LAND → dẫn sang nạp LAND thay vì gửi rồi báo lỗi
+    <Link
+      href="/dashboard/billing/nap"
+      className={renewFirst ? primaryCls : neutralCls}
+      title={`Gia hạn ${days} ngày cần ${fmtLand(priceLand)} — số dư ${fmtLand(balance ?? 0)}. Bấm để nạp thêm.`}
+    >
+      <Icon name="renew" />
+      Gia hạn<span className="hidden sm:inline"> · cần {fmtLand(priceLand)}</span>
+    </Link>
+  ) : (
+    <form
+      action={renewUserListingAction}
+      className="flex flex-1 sm:flex-none"
+      onSubmit={(e) => {
+        const wallet =
+          balance !== null ? `\nSố dư ví: ${fmtLand(balance)} → còn ${fmtLand(balance - priceLand)}.` : '';
+        const fee = paid ? `\n\nPhí ${fmtLand(priceLand)}, trừ thẳng vào ví LAND.${wallet}` : '';
+        if (!window.confirm(`Gia hạn tin "${title}" thêm ${days} ngày?${fee}`)) e.preventDefault();
+      }}
+    >
       <input type="hidden" name="id" value={id} />
+      {code ? <input type="hidden" name="code" value={code} /> : null}
       <SubmitButton
         className={renewFirst ? primaryCls : neutralCls}
-        title={`Gia hạn theo gói đang dùng: ${renewHint}`}
+        title={`Gia hạn thêm ${days} ngày · ${priceLabel}${paid ? ' (trừ ví LAND)' : ''}`}
         pendingLabel="Đang gia hạn…"
       >
         <Icon name="renew" />
-        Gia hạn<span className="hidden sm:inline"> · {renewHint}</span>
+        Gia hạn
+        <span className="hidden sm:inline">
+          {' '}
+          {days} ngày · {priceLabel}
+        </span>
       </SubmitButton>
     </form>
-  ) : null;
+  );
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">

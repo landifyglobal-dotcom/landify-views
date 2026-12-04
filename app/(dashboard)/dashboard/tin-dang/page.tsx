@@ -6,15 +6,16 @@ import {
   getSpecialAmenitiesForListingForm,
 } from '@/app/actions/admin-amenities.actions';
 import { getRoomTypesForListingForm } from '@/app/actions/admin-room-types.actions';
-import { getMyUserListings } from '@/app/actions/user-listings.actions';
+import { getListingRenewalConfigAction, getMyUserListings } from '@/app/actions/user-listings.actions';
 import { getMyBillingAction } from '@/app/actions/package-billing.actions';
 import { getMyProfile } from '@/app/actions/profile.actions';
 import { NotificationBanner } from '@/components/ui/NotificationToast';
-import { describeEntitlement, formatDate } from '@/lib/billing';
+import { describeEntitlement } from '@/lib/billing';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-type SearchParams = { tab?: string; loi?: string };
+/** `ma`: mã tin cần tô sáng — link trong thông báo / email trỏ về `?ma=CODE#tin-CODE` */
+type SearchParams = { tab?: string; loi?: string; tb?: string; ma?: string };
 
 export default async function UserListingsPage({ searchParams }: { searchParams?: SearchParams }) {
   const profile = await getMyProfile();
@@ -22,15 +23,18 @@ export default async function UserListingsPage({ searchParams }: { searchParams?
 
   const tab = searchParams?.tab === 'dang-tin' ? 'dang-tin' : 'danh-sach';
 
-  const [listings, billing] = await Promise.all([
+  const [listings, billing, renewalConfig] = await Promise.all([
     tab === 'danh-sach' ? getMyUserListings() : Promise.resolve([]),
     getMyBillingAction(),
+    getListingRenewalConfigAction(),
   ]);
   const ent = billing.data?.entitlement ?? null;
   const used = billing.data?.usedListings ?? 0;
-  const renewHint = ent ? (ent.expiresAt ? `đến ${formatDate(ent.expiresAt)}` : 'không thời hạn') : undefined;
+  // Gia hạn tính phí: N ngày / X LAND trừ thẳng ví — số dư để báo thiếu LAND trước khi bấm
+  const renewal = { ...renewalConfig, balance: billing.data ? billing.data.wallet.balance : null };
   const quotaFull = ent ? used >= ent.maxListings : false;
   const renewError = String(searchParams?.loi ?? '').trim().slice(0, 300);
+  const renewDone = String(searchParams?.tb ?? '').trim().slice(0, 300);
   const [amenityGroups, specialAmenities, rentalConditions, roomTypeOptions] =
     tab === 'dang-tin'
       ? await Promise.all([
@@ -61,6 +65,7 @@ export default async function UserListingsPage({ searchParams }: { searchParams?
       </div>
 
       {renewError ? <NotificationBanner tone="error" message={renewError} /> : null}
+      {renewDone ? <NotificationBanner tone="success" message={renewDone} /> : null}
       {ent ? (
         <div
           className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-sm ${
@@ -111,7 +116,11 @@ export default async function UserListingsPage({ searchParams }: { searchParams?
           lockedPosterRole={profile.posterRole ?? null}
         />
       ) : (
-        <UserListingsTable listings={listings} renewHint={renewHint} />
+        <UserListingsTable
+          listings={listings}
+          renewal={renewal}
+          focusCode={String(searchParams?.ma ?? '').trim().slice(0, 40)}
+        />
       )}
     </div>
   );

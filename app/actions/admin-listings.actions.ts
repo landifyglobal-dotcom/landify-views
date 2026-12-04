@@ -80,6 +80,9 @@ export type AdminListingPoster = {
   draftCount: number;
   rejectedCount: number;
   lastUpdatedAt: string | null;
+  email?: string | null;
+  /** Duyệt tin tự động (người đăng đã ký cam kết) */
+  listingAutoApprove?: { enabled: boolean; grantedAt: string | null; note: string | null } | null;
 };
 
 export type AdminListingTodayStats = {
@@ -644,11 +647,15 @@ export async function getAdminListingPostersAction(): Promise<{
         const detail = (await detailRes.json()) as {
           fullname?: string;
           phone?: string | null;
+          email?: string | null;
+          listingAutoApprove?: AdminListingPoster['listingAutoApprove'];
         };
         return {
           ...row,
           fullname: String(detail.fullname ?? '').trim(),
           phone: detail.phone != null ? String(detail.phone).trim() : '',
+          email: detail.email ?? null,
+          listingAutoApprove: detail.listingAutoApprove ?? null,
         };
       } catch {
         return row;

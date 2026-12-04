@@ -15,6 +15,7 @@ import {
 import type { AdminAccountOption } from '@/app/actions/admin-users.actions';
 import { AccountFilterCombobox } from '@/components/admin/AccountFilterCombobox';
 import { AdminListingDetailPanel } from '@/components/admin/AdminListingDetailPanel';
+import { ListingCodeChip } from '@/components/listings/ListingCodeChip';
 import { NotificationBanner, ToastNotification } from '@/components/ui/NotificationToast';
 import {
   USER_LISTING_STATUS_LABEL,
@@ -186,7 +187,12 @@ export function AdminListingsPanel({
   const [flash, setFlash] = useState<AdminListingFormState>(INITIAL);
   const [rejectId, setRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(items[0]?.id ?? null);
+  // Tìm đúng mã tin (vd mở từ thông báo) → chọn sẵn tin đó, kể cả khi không đứng đầu danh sách
+  const codeMatchId = useMemo(() => {
+    const term = filters.search.trim().toUpperCase();
+    return term ? items.find((item) => item.code?.toUpperCase() === term)?.id ?? null : null;
+  }, [items, filters.search]);
+  const [selectedId, setSelectedId] = useState<string | null>(codeMatchId ?? items[0]?.id ?? null);
   const [detail, setDetail] = useState<AdminListingRow | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -197,9 +203,13 @@ export function AdminListingsPanel({
 
   useEffect(() => {
     if (!items.some((item) => item.id === selectedId)) {
-      setSelectedId(items[0]?.id ?? null);
+      setSelectedId(codeMatchId ?? items[0]?.id ?? null);
     }
-  }, [items, selectedId]);
+  }, [items, selectedId, codeMatchId]);
+
+  useEffect(() => {
+    if (codeMatchId) setSelectedId(codeMatchId);
+  }, [codeMatchId]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -472,6 +482,7 @@ export function AdminListingsPanel({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <ListingCodeChip code={item.code} copyable={false} />
                             <p className="truncate text-sm font-semibold text-slate-900">
                               {item.title}
                             </p>
@@ -507,7 +518,6 @@ export function AdminListingsPanel({
                           </div>
                           <p className="mt-0.5 truncate text-xs text-slate-500">
                             #{item.id}
-                            {item.code ? ` · ${item.code}` : ''}
                             {item.slug ? ` · ${item.slug}` : ''} · {item.roomType} ·{' '}
                             {posterTypeLabel(item.posterType)}
                           </p>

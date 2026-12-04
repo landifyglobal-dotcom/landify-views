@@ -49,6 +49,8 @@ function mapSeoEntries(base: string, listings: UserListing[], now: Date): Metada
   }
 
   const always = [
+    '/maps/dich-vu-cong',
+    '/maps/dich-vu-cong/khan-cap',
     ...ROOM_TYPE_SEO.map((t) => `/maps/${t.slug}`),
     ...PRICE_BANDS.map((b) => `/maps/${b.slug}`),
     ...POPULAR_AMENITIES.map((a) => `/maps/${amenitySeoSlug(a)}`),

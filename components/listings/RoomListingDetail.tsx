@@ -2,6 +2,11 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { ListingKeywords } from './ListingKeywords';
+import { ListingAmenities } from './ListingAmenities';
+import { ListingVideos } from './ListingVideos';
+import type { AmenityCatalog } from '@/lib/amenity-catalog';
+import { listingAreaSummary } from '@/lib/listing-area';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -310,11 +315,32 @@ function DetailGallery({ images, title }: { images: string[]; title: string }) {
   );
 }
 
-function StatCell({ label, value }: { label: string; value: string }) {
+function StatCell({
+  label,
+  value,
+  hint,
+  title,
+}: {
+  label: string;
+  value: string;
+  /** Dòng chữ nhỏ dưới giá trị (vd dài × rộng) */
+  hint?: string | null;
+  /** Giải thích nhãn viết tắt khi rê chuột (vd DTSD) */
+  title?: string;
+}) {
   return (
-    <div className="min-w-0 px-4 first:pl-0 last:pr-0">
-      <dt className="detail-eyebrow truncate">{label}</dt>
+    <div className="min-w-0 px-2.5 first:pl-0 last:pr-0 sm:px-4">
+      <dt className="detail-eyebrow truncate">
+        {title ? (
+          <abbr title={title} className="no-underline">
+            {label}
+          </abbr>
+        ) : (
+          label
+        )}
+      </dt>
       <dd className="mt-0.5 text-base font-bold whitespace-nowrap text-slate-900 tabular-nums">{value}</dd>
+      {hint ? <dd className="text-[11px] leading-tight whitespace-nowrap text-slate-500 tabular-nums">{hint}</dd> : null}
     </div>
   );
 }
@@ -323,15 +349,19 @@ export function RoomListingDetail({
   listing,
   isLoggedIn = false,
   prefetch = null,
+  amenityCatalog = null,
 }: {
   listing: SampleRoomListing;
   isLoggedIn?: boolean;
+  /** Cấu hình tiện ích (admin) — xếp nhóm mục Tiện nghi khi tin có nhiều tiện nghi */
+  amenityCatalog?: AmenityCatalog | null;
   /** Dữ liệu chỉ-đọc lấy sẵn trên server — các khối không phải gọi server action khi mở trang */
   prefetch?: ListingDetailPrefetch | null;
 }) {
   // Điều kiện thuê: cọc kèm số tiền ước tính khi tin không ghi tiền cọc cụ thể
   // Cọc hiển thị gộp ở ô "Tiền cọc" (depositSummary) — không lặp trong Điều kiện thuê
   const rentalTerms = rentalTermRows(listing, { omitDeposit: true });
+  const areaSummary = listingAreaSummary(listing);
   const [nearbyMapPlaces, setNearbyMapPlaces] = useState<NearbyPlaceAroundItem[]>([]);
   const [nearbyRadiusKm, setNearbyRadiusKm] = useState(prefetch?.radiusKm ?? 3);
   const onActiveNearbyPlaces = useCallback((places: NearbyPlaceAroundItem[], radiusKm: number) => {
@@ -645,7 +675,18 @@ export function RoomListingDetail({
                     </p>
                   </div>
                   <dl className="flex shrink-0 divide-x divide-teal-200/70">
-                    <StatCell label="Diện tích" value={`${listing.area} m²`} />
+                    {/* Diện tích phòng (kèm dài × rộng) + DTSD; tin không nhập diện tích phòng → chỉ hiện DTSD */}
+                    {areaSummary.room ? (
+                      <StatCell label="Diện tích" value={areaSummary.room} hint={areaSummary.dimensions} />
+                    ) : null}
+                    {areaSummary.usable ? (
+                      <StatCell
+                        label="DTSD"
+                        title="Diện tích sử dụng (gồm cả gác lửng nếu có)"
+                        value={areaSummary.usable}
+                        hint={areaSummary.room ? null : areaSummary.dimensions}
+                      />
+                    ) : null}
                     {shouldShowBedrooms(listing) ? (
                       <StatCell
                         label="Phòng ngủ"
@@ -719,26 +760,9 @@ export function RoomListingDetail({
               </section>
             ) : null}
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:p-5">
-              <h2 className="detail-h2">
-                Tiện nghi
-              </h2>
-              {listing.amenities.length > 0 ? (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {listing.amenities.map((item) => (
-                    <span
-                      key={item}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#0F766E]/20 bg-[#F0FDFA] px-3 py-1 text-xs font-semibold text-[#115E59]"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#0F766E]" />
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 text-sm text-slate-500">Chưa cập nhật tiện nghi.</p>
-              )}
-            </section>
+            <ListingVideos videoUrl={listing.videoUrl} reviewLinks={listing.reviewLinks} />
+
+            <ListingAmenities amenities={listing.amenities} catalog={amenityCatalog} />
 
             <ListingNearbyAmenities
               lat={listing.lat}
@@ -811,6 +835,8 @@ export function RoomListingDetail({
             ) : null}
           </aside>
         </div>
+
+        <ListingKeywords listing={listing} />
 
         {hasValidCoords && (nearbyListingsPending || nearbyListings.length > 0) ? (
           <section className="mt-10">

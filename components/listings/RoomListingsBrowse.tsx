@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useBrowseScrollRestore } from './useBrowseScrollRestore';
 
 import {
   formatVnd,
@@ -27,6 +28,7 @@ type ListingViewMode = 'auto' | 'point' | 'zone';
 const VIEW_MODE_STORAGE_KEY = 'landifi-listing-view-mode';
 import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
 import { MARKETING_NAV_LINKS as BROWSE_NAV_LINKS } from '@/lib/marketing-nav';
+import { NavDropdown } from '@/components/layout/NavDropdown';
 import { ListingBrowseCard } from '@/components/listings/ListingBrowseCard';
 import { AmenityGroupIcon, AmenityIcon, FilterIcon, FilterLabel, RoomTypeIcon } from '@/components/icons/FilterIcons';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
@@ -43,7 +45,9 @@ import {
   loadLastPriceRange,
   saveBrowseSearchState,
   saveLastPriceRange,
+  type PersistedBrowseSearch,
 } from '@/lib/search-ui-storage';
+import type { BrowseUrlQuery } from '@/lib/listing-keywords';
 
 type SortKey = 'newest' | 'price_asc' | 'price_desc' | 'area_desc';
 
@@ -123,8 +127,11 @@ export function RoomListingsBrowse({
   isLoggedIn = false,
   amenityFilterGroups,
   specialAmenityLabels,
+  urlQuery = null,
 }: {
   listings?: SampleRoomListing[];
+  /** Bộ lọc từ URL (?phuong=…&loai=…&gia=…) — vd bấm từ khoá ở trang chi tiết tin; có thì thay bộ lọc đã lưu */
+  urlQuery?: BrowseUrlQuery | null;
   isLoggedIn?: boolean;
   /** Từ admin amenity-catalog — nếu thiếu fallback hardcode */
   amenityFilterGroups?: Array<{ id: string; label: string; items: string[] }>;
@@ -212,7 +219,27 @@ export function RoomListingsBrowse({
     ];
   }, [amenityFilterGroups, listings]);
 
-  const persistedBrowse = useMemo(() => loadBrowseSearchState(), []);
+  // Link có tham số lọc → bắt đầu từ đúng bộ lọc đó (giữ cách sắp xếp đã chọn); không có → trạng thái đã lưu của tab
+  const persistedBrowse = useMemo((): PersistedBrowseSearch | null => {
+    const saved = loadBrowseSearchState();
+    if (!urlQuery) return saved;
+    return {
+      v: 1,
+      keyword: urlQuery.q ?? '',
+      draftKeyword: urlQuery.q ?? '',
+      ward: urlQuery.ward ?? 'all',
+      roomTypes: urlQuery.roomTypes ?? [],
+      priceMin: urlQuery.priceMin ?? DEFAULT_PRICE_MIN,
+      priceMax: urlQuery.priceMax ?? PRICE_UNBOUNDED,
+      areaMin: urlQuery.areaMin ?? 0,
+      amenities: urlQuery.amenities ?? [],
+      serviceFeeFilter: 'all',
+      videoOnly: Boolean(urlQuery.video),
+      sortKey: saved?.sortKey ?? 'newest',
+      showAdvanced: Boolean(urlQuery.amenities?.length),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ đọc lúc vào trang
+  }, []);
   // Khoảng giá ban đầu: trạng thái tab hiện tại → khoảng giá tìm gần nhất → không lọc
   const initialPrice = useMemo(() => {
     const pMin = persistedBrowse?.priceMin;
@@ -253,6 +280,7 @@ export function RoomListingsBrowse({
   const [serviceFeeFilter, setServiceFeeFilter] = useState<'all' | 'yes' | 'no'>(() =>
     asServiceFeeFilter(persistedBrowse?.serviceFeeFilter),
   );
+  const [videoOnly, setVideoOnly] = useState(() => persistedBrowse?.videoOnly === true);
   const [showAdvanced, setShowAdvanced] = useState(() => Boolean(persistedBrowse?.showAdvanced));
   const [showPricePanel, setShowPricePanel] = useState(false);
   const [showRoomTypeSelect, setShowRoomTypeSelect] = useState(false);
@@ -375,6 +403,7 @@ export function RoomListingsBrowse({
     setAreaMin(0);
     setSelectedAmenities([]);
     setServiceFeeFilter('all');
+    setVideoOnly(false);
     setShowPricePanel(false);
     setShowRoomTypeSelect(false);
     setSortKey('newest');
@@ -412,6 +441,7 @@ export function RoomListingsBrowse({
       areaMin,
       amenities: selectedAmenities,
       serviceFeeFilter,
+      videoOnly,
       sortKey,
       showAdvanced,
     });
@@ -426,6 +456,7 @@ export function RoomListingsBrowse({
     serviceFeeFilter,
     showAdvanced,
     sortKey,
+    videoOnly,
     ward,
   ]);
 
@@ -486,6 +517,7 @@ export function RoomListingsBrowse({
       }
       if (serviceFeeFilter === 'yes' && !(item.serviceFee > 0)) return false;
       if (serviceFeeFilter === 'no' && item.serviceFee > 0) return false;
+      if (videoOnly && !item.hasVideo) return false;
       if (q) {
         const hay = normalizeText(
           `${item.title} ${item.address} ${item.ward} ${item.district} ${item.roomType} ${item.amenities.join(' ')}`,
@@ -517,6 +549,7 @@ export function RoomListingsBrowse({
     selectedAmenities,
     serviceFeeFilter,
     sortKey,
+    videoOnly,
     ward,
   ]);
 
@@ -560,9 +593,9 @@ export function RoomListingsBrowse({
 
   const hasMoreListings = visibleCount < combinedListings.length;
 
-  useEffect(() => {
-    setVisibleCount(LISTINGS_PAGE_SIZE);
-  }, [
+  // Đổi bộ lọc / sắp xếp → về 6 tin đầu. Không chạy lúc vừa vào trang (để khôi phục số tin khi quay lại)
+  // và không chạy khi gợi ý tải xong (gợi ý chỉ nối vào cuối danh sách).
+  const filterKey = JSON.stringify([
     areaMin,
     keyword,
     priceMax,
@@ -571,9 +604,21 @@ export function RoomListingsBrowse({
     selectedRoomTypes,
     serviceFeeFilter,
     sortKey,
-    tailSuggestedListings.length,
+    videoOnly,
     ward,
   ]);
+  const filterKeyRef = useRef(filterKey);
+  useEffect(() => {
+    if (filterKeyRef.current === filterKey) return;
+    filterKeyRef.current = filterKey;
+    setVisibleCount(LISTINGS_PAGE_SIZE);
+    // Người dùng tự đổi bộ lọc → bỏ tham số lọc cũ trên URL (tải lại / chia sẻ không áp lại bộ lọc cũ)
+    if (window.location.search) {
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
+  }, [filterKey]);
+
+  const { onGridClickCapture } = useBrowseScrollRestore({ visibleCount, setVisibleCount });
 
   useEffect(() => {
     logFilters(
@@ -627,7 +672,7 @@ export function RoomListingsBrowse({
 
   return (
     <div className="min-h-screen bg-[#f4f8f6] text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6 sm:py-3.5">
           <Link href="/" className="min-w-0 shrink" aria-label={`Trang chủ ${BRAND_NAME}`}>
             <Image
@@ -643,6 +688,15 @@ export function RoomListingsBrowse({
           <nav className="ml-1 hidden flex-1 items-center justify-center gap-1 md:flex lg:gap-2">
             {BROWSE_NAV_LINKS.map((link) => {
               const active = link.href === '/tin-dang-tro';
+              if (link.children) {
+                return (
+                  <NavDropdown
+                    key={link.href}
+                    link={link}
+                    className="rounded-lg py-2 pl-3 pr-1 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  />
+                );
+              }
               return (
                 <Link
                   key={link.href}
@@ -662,12 +716,14 @@ export function RoomListingsBrowse({
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             <nav className="flex items-center gap-0.5 md:hidden">
-              <Link
-                href="/maps"
-                className="rounded-md px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Bản đồ
-              </Link>
+              {BROWSE_NAV_LINKS.filter((l) => l.children).map((link) => (
+                <NavDropdown
+                  key={link.href}
+                  link={link}
+                  align="right"
+                  className="rounded-md py-1.5 pl-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                />
+              ))}
               <Link
                 href="/about"
                 className="hidden rounded-md px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 min-[420px]:inline-flex"
@@ -978,37 +1034,57 @@ export function RoomListingsBrowse({
             `}</style>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50/80">
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((v) => !v)}
-                aria-expanded={showAdvanced}
-                className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left"
-              >
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#CCFBF1] text-[#115E59]">
-                  <FilterIcon name="filter" className="h-[18px] w-[18px]" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-slate-800">
-                    Bộ lọc chi tiết
-                    {advancedActiveCount > 0 ? (
-                      <span className="ml-2 inline-flex rounded-full bg-[#115E59] px-2 py-0.5 text-[11px] font-bold text-white">
-                        {advancedActiveCount}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    Tiện nghi, điều kiện đặc biệt, phí dịch vụ
-                  </span>
-                </span>
-                <span
-                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition ${showAdvanced ? 'rotate-180' : ''}`}
-                  aria-hidden
+              <div className="flex items-stretch">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  aria-expanded={showAdvanced}
+                  className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3.5 py-3 text-left"
                 >
-                  <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                    <path d="M5 7.5 10 12.5 15 7.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-              </button>
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#CCFBF1] text-[#115E59]">
+                    <FilterIcon name="filter" className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-slate-800">
+                      Bộ lọc chi tiết
+                      {advancedActiveCount > 0 ? (
+                        <span className="ml-2 inline-flex rounded-full bg-[#115E59] px-2 py-0.5 text-[11px] font-bold text-white">
+                          {advancedActiveCount}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      Tiện nghi, điều kiện đặc biệt, phí dịch vụ
+                    </span>
+                  </span>
+                  <span
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition ${showAdvanced ? 'rotate-180' : ''}`}
+                    aria-hidden
+                  >
+                    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                      <path d="M5 7.5 10 12.5 15 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                </button>
+                {/* Lọc nhanh luôn hiện (không cần mở bộ lọc chi tiết): tin có video tải lên hoặc YouTube / TikTok */}
+                <div className="flex shrink-0 items-center border-l border-slate-200 px-2 sm:px-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setVideoOnly((v) => !v)}
+                    aria-pressed={videoOnly}
+                    title="Chỉ hiện tin có video phòng (tải lên hoặc YouTube / TikTok)"
+                    className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-sm font-semibold whitespace-nowrap transition sm:px-3 ${
+                      videoOnly
+                        ? 'border-[#115E59] bg-[#115E59] text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-[#0F766E]/50'
+                    }`}
+                  >
+                    <FilterIcon name="video" className="h-4 w-4" />
+                    <span className="sm:hidden">Video</span>
+                    <span className="hidden sm:inline">Có video</span>
+                  </button>
+                </div>
+              </div>
 
               {showAdvanced ? (
                 <div className="space-y-5 border-t border-slate-200 px-3.5 py-4">
@@ -1189,29 +1265,30 @@ export function RoomListingsBrowse({
 
         {combinedListings.length ? (
           <>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" onClickCapture={onGridClickCapture}>
               {visibleListings.map((listing) => (
-                <ListingBrowseCard
-                  key={listing.id}
-                  listing={listing}
-                  isFavorite={favoriteIds.includes(baseListingId(listing))}
-                  isLoggedIn={isLoggedIn}
-                  isSuggested={tailSuggestedIdSet.has(String(listing.id))}
-                  specialLabelSet={specialLabelSet}
-                  onToggleFavorite={() => toggleFavorite(baseListingId(listing))}
-                  onOpen={() =>
-                    logClick(baseListingId(listing), {
-                      ward,
-                      roomTypes: selectedRoomTypes,
-                      priceMin,
-                      priceMax,
-                      areaMin,
-                      amenities: selectedAmenities,
-                      serviceFeeFilter,
-                      q: keyword,
-                    })
-                  }
-                />
+                <div key={listing.id} data-listing-id={String(listing.id)} className="grid min-w-0">
+                  <ListingBrowseCard
+                    listing={listing}
+                    isFavorite={favoriteIds.includes(baseListingId(listing))}
+                    isLoggedIn={isLoggedIn}
+                    isSuggested={tailSuggestedIdSet.has(String(listing.id))}
+                    specialLabelSet={specialLabelSet}
+                    onToggleFavorite={() => toggleFavorite(baseListingId(listing))}
+                    onOpen={() =>
+                      logClick(baseListingId(listing), {
+                        ward,
+                        roomTypes: selectedRoomTypes,
+                        priceMin,
+                        priceMax,
+                        areaMin,
+                        amenities: selectedAmenities,
+                        serviceFeeFilter,
+                        q: keyword,
+                      })
+                    }
+                  />
+                </div>
               ))}
             </div>
             {hasMoreListings ? (

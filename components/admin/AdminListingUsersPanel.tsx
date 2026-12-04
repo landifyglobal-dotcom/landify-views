@@ -3,11 +3,21 @@
 import type { AdminListingPoster } from '@/app/actions/admin-listings.actions';
 import {
   getAdminUserDetailAction,
+  setListingAutoApproveAction,
   type AdminUserDetail,
 } from '@/app/actions/admin-users.actions';
+import { ListingAutoApproveDialog } from '@/components/admin/ListingAutoApproveDialog';
 import { NotificationBanner } from '@/components/ui/NotificationToast';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useFormState } from 'react-dom';
+
+const ShieldIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z" />
+    <path d="m8.8 12.2 2.2 2.2 4.3-4.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 function formatWhen(iso: string | null) {
   if (!iso) return '—';
@@ -54,6 +64,21 @@ export function AdminListingUsersPanel({
 }) {
   const totalListings = items.reduce((sum, row) => sum + row.listingCount, 0);
   const totalPending = items.reduce((sum, row) => sum + row.pendingCount, 0);
+
+  // Duyệt tin tự động: cấp / thu hồi trong modal Hồ sơ user (người đăng đã ký cam kết với admin)
+  const [autoUserId, setAutoUserId] = useState<number | null>(null);
+  const autoUser = autoUserId !== null ? (items.find((row) => row.userId === autoUserId) ?? null) : null;
+  const [autoState, autoAction] = useFormState(setListingAutoApproveAction, {
+    ok: false,
+    error: null,
+    message: null,
+  });
+  const [autoNotice, setAutoNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!autoState.ok) return;
+    setAutoUserId(null);
+    setAutoNotice(autoState.message);
+  }, [autoState]);
 
   const [profileRow, setProfileRow] = useState<AdminListingPoster | null>(null);
   const [profile, setProfile] = useState<AdminUserDetail | null>(null);
@@ -132,6 +157,7 @@ export function AdminListingUsersPanel({
       </header>
 
       <NotificationBanner message={error || null} tone="error" />
+      <NotificationBanner message={autoNotice} tone="success" />
 
       <div className="flex flex-wrap gap-2">
         <Link
@@ -231,6 +257,22 @@ export function AdminListingUsersPanel({
           </div>
         </div>
       )}
+
+      {autoUser ? (
+        <ListingAutoApproveDialog
+          key={autoUser.userId}
+          user={{
+            id: autoUser.userId,
+            fullname: displayName(autoUser),
+            email: autoUser.email,
+            phone: autoUser.phone,
+            listingAutoApprove: autoUser.listingAutoApprove,
+          }}
+          action={autoAction}
+          state={autoState}
+          onClose={() => setAutoUserId(null)}
+        />
+      ) : null}
 
       {profileRow ? (
         <div
@@ -334,6 +376,49 @@ export function AdminListingUsersPanel({
                       Cập nhật tin gần nhất: {formatWhen(profileRow.lastUpdatedAt)}
                     </p>
                   </div>
+
+                  {(() => {
+                    const row = items.find((r) => r.userId === profileRow.userId) ?? profileRow;
+                    const info = row.listingAutoApprove;
+                    return (
+                      <div
+                        className={`flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3 ${
+                          info?.enabled ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                            Kiểm duyệt tin đăng
+                          </p>
+                          {info?.enabled ? (
+                            <>
+                              <p className="mt-1 font-medium text-emerald-800">
+                                ✓ Duyệt tin tự động (đã ký cam kết)
+                              </p>
+                              <p className="text-xs text-slate-600">
+                                Cấp lúc {formatWhen(info.grantedAt)}
+                                {info.note ? ` · ${info.note}` : ''}
+                              </p>
+                            </>
+                          ) : (
+                            <p className="mt-1 text-slate-700">Kiểm duyệt thường — tin chờ admin duyệt</p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAutoUserId(row.userId)}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                            info?.enabled
+                              ? 'border-rose-200 bg-white text-rose-700 hover:bg-rose-50'
+                              : 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
+                          }`}
+                        >
+                          <ShieldIcon />
+                          {info?.enabled ? 'Thu hồi' : 'Cấp duyệt tự động'}
+                        </button>
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
                     <Link

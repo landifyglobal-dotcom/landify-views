@@ -1,7 +1,9 @@
 'use client';
 
 import { SearchAlertIcon } from '@/components/icons/SearchAlertIcon';
+import { BackToTopButton } from '@/components/layout/BackToTopButton';
 import { SearchAlertModal } from '@/components/listings/SearchAlertModal';
+import { SosPanel } from '@/components/sos/SosPanel';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -26,6 +28,8 @@ const HIDDEN_PATH_PREFIXES = ['/maps', '/bao-tri'];
  * - Đăng ký tìm trọ → mở modal đăng ký ngay trên trang (chưa đăng nhập → mời đăng nhập, quay lại tự mở modal
  *   nhờ ?timTro=1).
  * - Zalo hỗ trợ → Zalo OA / hotline (ẩn nếu admin chưa cấu hình).
+ * - SOS → gọi nhanh 113 / 114 / 115, tìm Công an / Cứu hộ gần nhất (mở bằng ?sos=1).
+ * - Lên đầu trang → chỉ hiện sau khi cuộn (đứng trên cùng để các nút khác không bị xê dịch).
  */
 export function FloatingSupportButtons({
   isLoggedIn,
@@ -41,13 +45,19 @@ export function FloatingSupportButtons({
   const hidden = HIDDEN_PATH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const [contact, setContact] = useState<PublicSiteContact>(PUBLIC_SITE_CONTACT_FALLBACK);
   const [alertOpen, setAlertOpen] = useState(false);
+  const [sosOpen, setSosOpen] = useState(false);
 
-  // Quay lại sau đăng nhập (/tin-dang-tro?timTro=1) → tự mở modal, xoá tham số khỏi URL
+  // Quay lại sau đăng nhập (/tin-dang-tro?timTro=1) → tự mở modal; link SOS (?sos=1) → mở bảng SOS.
+  // Xoá tham số khỏi URL sau khi mở.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('timTro')) return;
-    setAlertOpen(true);
+    const timTro = url.searchParams.has('timTro');
+    const sos = url.searchParams.has('sos');
+    if (!timTro && !sos) return;
+    if (timTro) setAlertOpen(true);
+    if (sos) setSosOpen(true);
     url.searchParams.delete('timTro');
+    url.searchParams.delete('sos');
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
@@ -77,6 +87,22 @@ export function FloatingSupportButtons({
       className="fixed right-4 z-40 flex flex-col items-end gap-3 sm:right-6"
       style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
     >
+      <BackToTopButton labelClassName={label} />
+
+      <button
+        type="button"
+        onClick={() => setSosOpen(true)}
+        className={item}
+        aria-label="SOS — Hỗ trợ khẩn cấp"
+        aria-haspopup="dialog"
+        title="SOS — Công an, cứu hộ gần bạn"
+      >
+        <span className={label}>SOS · Công an, cứu hộ</span>
+        <span className={`${circle} bg-rose-600 group-focus-visible:ring-rose-200`}>
+          <span className="text-[13px] font-black tracking-tight">SOS</span>
+        </span>
+      </button>
+
       <button
         type="button"
         onClick={() => setAlertOpen(true)}
@@ -108,6 +134,8 @@ export function FloatingSupportButtons({
           </span>
         </a>
       ) : null}
+
+      {sosOpen ? <SosPanel onClose={() => setSosOpen(false)} /> : null}
 
       {alertOpen ? (
         <SearchAlertModal

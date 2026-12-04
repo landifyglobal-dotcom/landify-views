@@ -8,6 +8,8 @@ export type AdminUsersParsedQuery = {
   registeredFrom?: string;
   registeredTo?: string;
   newWithinDays?: number;
+  /** '1' = được duyệt tin tự động, '0' = kiểm duyệt thường */
+  listingAutoApprove?: '1' | '0';
   sortBy: 'created_at' | 'updated_at';
   sortOrder: 'ASC' | 'DESC';
 };
@@ -66,6 +68,9 @@ export function parseAdminUsersSearchParams(
     }
   }
 
+  const la = first(raw, 'listingAutoApprove');
+  const listingAutoApprove = la === '1' || la === '0' ? la : undefined;
+
   const sb = first(raw, 'sortBy');
   const sortBy: 'created_at' | 'updated_at' = sb === 'updated_at' ? 'updated_at' : 'created_at';
 
@@ -82,6 +87,7 @@ export function parseAdminUsersSearchParams(
     registeredFrom,
     registeredTo,
     newWithinDays,
+    listingAutoApprove,
     sortBy,
     sortOrder,
   };
@@ -105,6 +111,7 @@ export function buildAdminUsersHref(
   if (fromParam) p.set('registeredFrom', fromParam);
   if (toParam) p.set('registeredTo', toParam);
   if (q.newWithinDays != null) p.set('newWithinDays', String(q.newWithinDays));
+  if (q.listingAutoApprove) p.set('listingAutoApprove', q.listingAutoApprove);
   p.set('sortBy', q.sortBy);
   p.set('sortOrder', q.sortOrder);
   return `/admin/users?${p.toString()}`;
@@ -137,6 +144,7 @@ export function buildAdminUsersApiQuery(query: AdminUsersParsedQuery): string {
   if (apiFrom) p.set('registeredFrom', apiFrom);
   if (apiTo) p.set('registeredTo', apiTo);
   if (query.newWithinDays != null) p.set('newWithinDays', String(query.newWithinDays));
+  if (query.listingAutoApprove) p.set('listingAutoApprove', query.listingAutoApprove);
   p.set('sortBy', query.sortBy);
   p.set('sortOrder', query.sortOrder);
   return p.toString();

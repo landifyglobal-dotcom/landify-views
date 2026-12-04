@@ -177,8 +177,12 @@ export function ListingAppointmentForm({
       <button
         type="button"
         onClick={openForm}
-        className="mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-[#115E59] bg-white px-4 text-sm font-semibold text-[#115E59] transition hover:bg-[#F0FDFA]"
+        className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#115E59]/40 bg-white px-3 text-[13px] font-semibold text-[#115E59] transition hover:border-[#115E59] hover:bg-[#F0FDFA]"
       >
+        <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
+          <rect x="3" y="4.5" width="14" height="12.5" rx="2" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M3 8.5h14M7 2.8v3.2M13 2.8v3.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
         Đặt lịch xem phòng
       </button>
     );
@@ -331,7 +335,7 @@ export function ListingAppointmentForm({
       <button
         type="submit"
         disabled={submitting || !token}
-        className="flex h-11 w-full items-center justify-center rounded-xl bg-[#115E59] px-4 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+        className="flex h-9 w-full items-center justify-center rounded-lg bg-[#115E59] px-3 text-[13px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
       >
         {submitting ? 'Đang gửi…' : token ? 'Gửi yêu cầu đặt lịch' : 'Đang xác minh…'}
       </button>

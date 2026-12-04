@@ -9,6 +9,7 @@ import { MapAccountModal } from '@/components/maps/MapAccountModal';
 import { listSearchAlertsAction } from '@/app/actions/search-alerts.actions';
 import { describeSearchAlert, MAX_SEARCH_ALERTS, type SearchAlert } from '@/lib/search-alerts';
 import { POST_LISTING_PATH } from '@/lib/post-listing';
+import { EMERGENCY_MAP_PATH, PUBLIC_SERVICE_MAP_PATH } from '@/lib/support-contacts';
 import {
   loadPublicSiteContactCached,
   PUBLIC_SITE_CONTACT_FALLBACK,
@@ -70,6 +71,34 @@ function Svg({ children, className = 'h-5 w-5' }: { children: ReactNode; classNa
 }
 
 const ICON = {
+  landmark: (
+    <Svg>
+      <path d="M3.5 9.5 12 4.5l8.5 5" />
+      <path d="M5.5 9.5v8M9.5 9.5v8M14.5 9.5v8M18.5 9.5v8" />
+      <path d="M3.5 19.5h17" />
+    </Svg>
+  ),
+  siren: (
+    <Svg>
+      <path d="M7 17.5v-5a5 5 0 0 1 10 0v5" />
+      <path d="M5 17.5h14v2.5H5z" />
+      <path d="M12 3v1.5M4.2 6.2l1.1 1.1M19.8 6.2l-1.1 1.1" />
+    </Svg>
+  ),
+  locate: (
+    <Svg>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="7.5" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2" />
+    </Svg>
+  ),
+  book: (
+    <Svg>
+      <path d="M5 4.5h10.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2v-13Z" />
+      <path d="M5 17.5a2 2 0 0 1 2-2h10.5" />
+      <path d="M9 8.5h5" />
+    </Svg>
+  ),
   user: (
     <Svg>
       <circle cx="12" cy="8.5" r="3.6" />
@@ -368,6 +397,10 @@ type MenuItem = {
   external?: boolean;
   /** Mở modal ngay trên bản đồ thay vì chuyển trang */
   modal?: MapAccountModalSection;
+  /** Hành động tại chỗ (vd. mở SOS) — ưu tiên hơn href */
+  onClick?: () => void;
+  /** Tông màu ô icon (lưới) — rose: khẩn cấp */
+  tone?: 'rose';
 };
 
 /** Hàm mở modal — MenuList / MenuGrid nhận qua prop. */
@@ -384,6 +417,20 @@ function ItemLink({
   children: ReactNode;
   onOpenModal?: OpenModal;
 }) {
+  if (item.onClick) {
+    const onClick = item.onClick;
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`w-full text-left ${className}`}
+        title={item.hint || item.label}
+        aria-haspopup="dialog"
+      >
+        {children}
+      </button>
+    );
+  }
   if (item.modal && onOpenModal) {
     const section = item.modal;
     return (
@@ -493,7 +540,11 @@ function MenuGrid({ title, items }: { title?: string; items: MenuItem[] }) {
               item={item}
               className="relative flex h-full flex-col items-center gap-1 rounded-lg px-0.5 py-2 text-center transition hover:bg-slate-50 active:bg-slate-100"
             >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700 [&_svg]:h-[18px] [&_svg]:w-[18px]">
+              <span
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg [&_svg]:h-[18px] [&_svg]:w-[18px] ${
+                  item.tone === 'rose' ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-700'
+                }`}
+              >
                 {item.icon}
               </span>
               <span className="line-clamp-2 text-[10.5px] leading-tight font-semibold text-slate-700">
@@ -843,9 +894,12 @@ export function MapAccountPanel({
   onAccountChanged,
   onOpenNotifications,
   onOpenSearchAlerts,
+  onOpenSos,
 }: {
   account: MapAccount | null;
   onClose: () => void;
+  /** Mở bảng SOS (Công an / cứu hộ gần nhất) ngay trên bản đồ */
+  onOpenSos?: () => void;
   /** Dữ liệu tài khoản có thể đã đổi trong modal → nạp lại thẻ (không tải lại trang) */
   onAccountChanged?: () => void;
   /** Mở panel Thông báo (cùng bảng bên) */
@@ -966,6 +1020,41 @@ export function MapAccountPanel({
       ]
     : [];
 
+  // Phục vụ công: bản đồ dịch vụ công, khẩn cấp, SOS, danh bạ — cho mọi người (kể cả khách)
+  const publicServiceItems: MenuItem[] = [
+    {
+      href: PUBLIC_SERVICE_MAP_PATH,
+      icon: ICON.landmark,
+      label: 'Bản đồ dịch vụ công',
+      short: 'Dịch vụ công',
+    },
+    {
+      href: EMERGENCY_MAP_PATH,
+      icon: ICON.siren,
+      label: 'Bản đồ khẩn cấp — Công an & Cứu hộ',
+      short: 'Khẩn cấp',
+      tone: 'rose',
+    },
+    ...(onOpenSos
+      ? [
+          {
+            href: '#sos',
+            icon: ICON.locate,
+            label: 'SOS — Công an, cứu hộ gần tôi',
+            short: 'SOS gần tôi',
+            tone: 'rose' as const,
+            onClick: onOpenSos,
+          },
+        ]
+      : []),
+    {
+      href: '/dich-vu?cat=ho-tro',
+      icon: ICON.book,
+      label: 'Danh bạ hỗ trợ, cứu hộ',
+      short: 'Danh bạ',
+    },
+  ];
+
   const supportItems: MenuItem[] = [
     ...PRODUCT_ITEMS,
     {
@@ -1034,6 +1123,7 @@ export function MapAccountPanel({
           </button>
         ) : null}
         <MenuGrid title="Quản lý tin đăng" items={manageItems} />
+        <MenuGrid title="Phục vụ công" items={publicServiceItems} />
         <MenuList title="Tài khoản" items={accountItems} onOpenModal={setModal} />
         <MenuList title="Quản trị" items={adminItems} tone="admin" />
         <MenuGrid title="Liên hệ" items={contactItems} />

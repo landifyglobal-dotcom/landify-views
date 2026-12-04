@@ -12,6 +12,7 @@ import {
   type ListingReviewLink,
 } from '@/lib/listing-media';
 import { saveListingImageFiles } from '@/lib/listing-media.server';
+import { isStoredMediaUrl, R2_ROOTS } from '@/lib/server/r2-storage';
 import { TURNSTILE_MISSING_MESSAGE, turnstileForwardHeaders } from '@/lib/turnstile.server';
 import { TURNSTILE_FIELD } from '@/lib/turnstile';
 import {
@@ -693,6 +694,13 @@ async function saveUserListingFromForm(
   if (reviewParsed.error) {
     return { error: reviewParsed.error, message: null };
   }
+  // Form gửi phần media → video / link review rỗng = người đăng đã gỡ; không gửi → giữ giá trị cũ
+  const mediaFieldsSent = asTrimmed(formData, 'mediaFieldsSent') === '1';
+  const videoUrl = asTrimmed(formData, 'videoUrl');
+  // Chỉ nhận video đã tải lên Landify (R2 tindang/) — link YouTube / TikTok đi qua reviewLinks
+  if (videoUrl && !isStoredMediaUrl(videoUrl, R2_ROOTS.TIN_DANG)) {
+    return { error: 'Video không hợp lệ — hãy tải video lên lại.', message: null };
+  }
 
   const statusRaw = asTrimmed(formData, 'status');
   const isDraft = statusRaw === 'draft';
@@ -707,7 +715,7 @@ async function saveUserListingFromForm(
     if (!isMultiZone && price <= 0) return { error: 'Giá thuê phải lớn hơn 0.', message: null };
     if (!isMultiZone && area <= 0) return { error: 'Diện tích phải lớn hơn 0.', message: null };
     if (orderedSlots.length < 1) {
-      return { error: 'Cần ít nhất 1 ảnh (upload hoặc URL).', message: null };
+      return { error: 'Cần ít nhất 1 ảnh — nhấn “+ Thêm ảnh” để tải ảnh lên.', message: null };
     }
     // Chống bot: gửi tin đi duyệt cần token Turnstile (NestJS @TurnstileAction('dang-tin') kiểm tra).
     // Không verify ở Next — token chỉ dùng 1 lần, verify 2 nơi sẽ luôn lỗi timeout-or-duplicate.
@@ -848,8 +856,13 @@ async function saveUserListingFromForm(
     locationMismatchDetail: locationMismatch ? locationMismatchDetail || undefined : undefined,
     postedAt,
     nearby: existing?.nearby ?? [],
-    reviewLinks:
-      reviewParsed.links.length > 0 ? reviewParsed.links : existing?.reviewLinks || [],
+    reviewLinks: mediaFieldsSent
+      ? reviewParsed.links
+      : reviewParsed.links.length > 0
+        ? reviewParsed.links
+        : existing?.reviewLinks || [],
+    // '' = gỡ video (backend ghi null)
+    videoUrl: mediaFieldsSent ? videoUrl : existing?.videoUrl || '',
     images: normalizedItems.map((item, index) => ({
       imageUrl: item.url,
       sortOrder: index,
@@ -1007,13 +1020,36 @@ export async function getMyListingEngagementStatsAction(
   };
 }
 
-export async function getListingRenewalDaysAction(): Promise<number> {
-  const result = await apiJson<{ days?: number }>('/renewal-days', { auth: false });
-  if (!result.ok) return 15;
+export type ListingRenewalConfig = {
+  /** Số ngày cộng thêm mỗi lần gia hạn */
+  days: number;
+  /** Phí LAND trừ thẳng ví mỗi lần (0 = miễn phí) */
+  priceLand: number;
+  /** Chỉ cho gia hạn trong N ngày cuối trước khi tin hết hạn */
+  windowDays: number;
+};
+
+export async function getListingRenewalConfigAction(): Promise<ListingRenewalConfig> {
+  const fallback: ListingRenewalConfig = { days: 15, priceLand: 10, windowDays: 7 };
+  const result = await apiJson<{ days?: number; priceLand?: number; windowDays?: number }>('/renewal-days', {
+    auth: false,
+  });
+  if (!result.ok) return fallback;
   const days = Number(result.data.days);
-  return Number.isFinite(days) && days >= 1 ? Math.trunc(days) : 15;
+  const price = Number(result.data.priceLand);
+  const window = Number(result.data.windowDays);
+  return {
+    days: Number.isFinite(days) && days >= 1 ? Math.trunc(days) : fallback.days,
+    priceLand: Number.isFinite(price) && price >= 0 ? Math.trunc(price) : fallback.priceLand,
+    windowDays: Number.isFinite(window) && window >= 1 ? Math.trunc(window) : fallback.windowDays,
+  };
 }
 
+export async function getListingRenewalDaysAction(): Promise<number> {
+  return (await getListingRenewalConfigAction()).days;
+}
+
+/** Chủ tin gia hạn: cộng N ngày, trừ phí LAND trong ví. Kết quả báo trên trang danh sách (tô sáng tin vừa gia hạn). */
 export async function renewUserListingAction(formData: FormData) {
   const profile = await getMyProfile();
   if (!profile?.id) {
@@ -1021,10 +1057,27 @@ export async function renewUserListingAction(formData: FormData) {
   }
   const id = asTrimmed(formData, 'id');
   if (!id) return;
-  const result = await apiJson(`/${encodeURIComponent(id)}/renew`, { method: 'POST' });
+  const code = asTrimmed(formData, 'code');
+  const result = await apiJson<{ expiredAt?: string | null; extendDays?: number; chargedLand?: number; balance?: number | null }>(
+    `/${encodeURIComponent(id)}/renew`,
+    { method: 'POST' },
+  );
   revalidateListingPaths(id);
+  revalidatePath('/dashboard/billing');
+  const focus = code ? `&ma=${encodeURIComponent(code)}` : '';
   if (!result.ok) {
-    // Vd. hết suất trong gói → báo trên trang danh sách thay vì im lặng
-    redirect(`/dashboard/tin-dang?loi=${encodeURIComponent(result.error)}`);
+    // Vd. không đủ LAND / hết suất trong gói → báo trên trang danh sách thay vì im lặng
+    redirect(`/dashboard/tin-dang?loi=${encodeURIComponent(result.error)}${focus}`);
   }
+  const r = result.data;
+  const until = r.expiredAt ? new Date(r.expiredAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : null;
+  const parts = [
+    `Đã gia hạn tin${code ? ` ${code}` : ''} thêm ${Number(r.extendDays) || 0} ngày${until ? ` (đến ${until})` : ''}.`,
+    Number(r.chargedLand) > 0
+      ? `Đã trừ ${Number(r.chargedLand).toLocaleString('vi-VN')} LAND${
+          r.balance != null ? `, số dư còn ${Number(r.balance).toLocaleString('vi-VN')} LAND` : ''
+        }.`
+      : '',
+  ];
+  redirect(`/dashboard/tin-dang?tb=${encodeURIComponent(parts.filter(Boolean).join(' '))}${focus}`);
 }

@@ -194,6 +194,16 @@ async function getActiveCatalogForForm(): Promise<AmenityCatalog> {
   return normalizeAmenityCatalog(result.data);
 }
 
+/** Catalog tiện ích (công khai, không cần đăng nhập) — xếp nhóm tiện nghi trên trang chi tiết tin. Lỗi → catalog mặc định. */
+export async function getPublicAmenityCatalog(): Promise<AmenityCatalog> {
+  try {
+    const result = await apiJson<unknown>('', { method: 'GET', auth: false });
+    return normalizeAmenityCatalog(result.ok ? result.data : null);
+  } catch {
+    return normalizeAmenityCatalog(null);
+  }
+}
+
 /** Catalog lọc tiện ích cho trang public tin đăng / maps (không cần đăng nhập). */
 export async function getAmenityFilterGroupsForPublic(): Promise<{
   groups: AmenityFilterGroup[];

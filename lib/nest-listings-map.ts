@@ -8,6 +8,7 @@ import type {
 import { inferCanThoLocationFromAddress } from '@/lib/user-listings';
 import { CAN_THO_MAP_CENTER } from '@/lib/sample-room-listings';
 import { normalizeListingSource } from '@/lib/listing-source';
+import { listingHasVideo } from '@/lib/listing-media';
 import { mapNestZoneFields } from '@/lib/listing-zones';
 import { normalizeRentalTerm } from '@/lib/rental-terms';
 
@@ -280,6 +281,8 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
     coverImage: images[0],
     imageItems,
     reviewLinks,
+    videoUrl: props?.videoUrl?.trim() || undefined,
+    hasVideo: listingHasVideo({ videoUrl: props?.videoUrl, reviewLinks }),
     bedrooms: props?.bedrooms ?? undefined,
     bathrooms: props?.bathrooms ?? undefined,
     minLeaseMonths: normalizeRentalTerm('minLeaseMonths', props?.minLeaseMonths),
@@ -295,6 +298,8 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
       ? asDateOnly(row.expiredAt, postedAt)
       : postedAt,
     isExpired: typeof row.isExpired === 'boolean' ? row.isExpired : undefined,
+    // Tin không thời hạn (gói miễn phí chủ nhà…) — không cần / không thể gia hạn
+    noExpiry: !row.expiredAt,
     // Cơ sở nhiều khu: khu / phòng trống / giá cao nhất / chế độ hiển thị
     ...mapNestZoneFields(row as unknown as Record<string, unknown>),
     contactName: row.contactName?.trim() || 'Chủ tin',
@@ -330,7 +335,6 @@ export function mapNestListingToSample(row: NestListing): SampleRoomListing {
     updatedAt: _u,
     coverImage: _ci,
     imageItems: _ii,
-    reviewLinks: _rl,
     isNewlyBuilt: _nb,
     mapPriority: _mp,
     street: _st,

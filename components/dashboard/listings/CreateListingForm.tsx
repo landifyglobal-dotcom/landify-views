@@ -938,6 +938,7 @@ export function CreateListingForm({
               key={initialListing ? `listing-media-${initialListing.id}` : 'new-listing-media'}
               initialImages={initialImages}
               initialReviews={initialListing?.reviewLinks || []}
+              initialVideoUrl={initialListing?.videoUrl}
               onPreviewChange={setPreviewImages}
             />
           </div>

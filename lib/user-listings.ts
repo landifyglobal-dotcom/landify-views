@@ -13,14 +13,14 @@ export type UserListing = SampleRoomListing & {
   status: UserListingStatus;
   /** Backend tính: expired_at < now. Tin hết hạn vẫn hiển thị nhưng nằm cuối danh sách. */
   isExpired?: boolean;
+  /** Tin không có hạn (expired_at null) — `expiresAt` khi đó chỉ là ngày đăng */
+  noExpiry?: boolean;
   createdAt: string;
   updatedAt: string;
   /** Ảnh đại diện (thường trùng images[0] sau khi sắp xếp priority) */
   coverImage?: string;
   /** Danh sách ảnh kèm index ưu tiên hiển thị */
   imageItems?: ListingImageItem[];
-  /** Link review TikTok / YouTube */
-  reviewLinks?: Array<{ platform: 'tiktok' | 'youtube'; url: string }>;
   /**
    * Tiện ích đặc biệt: trọ mới xây — dùng ưu tiên hiển thị trên maps.
    * Đồng bộ với amenities chứa SPECIAL_AMENITY_NEWLY_BUILT.

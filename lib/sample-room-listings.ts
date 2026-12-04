@@ -67,6 +67,12 @@ export type SampleRoomListing = {
   /** Cấp xác thực môi giới của người đăng: 0 chưa, 1 đã xác thực, 2 nâng cao */
   ownerBrokerLevel?: number;
   nearby: string[];
+  /** Video phòng tải lên Landify (1 video / tin) */
+  videoUrl?: string;
+  /** Link video review TikTok / YouTube */
+  reviewLinks?: Array<{ platform: 'tiktok' | 'youtube'; url: string }>;
+  /** Có video (tải lên hoặc link YouTube / TikTok) — nhãn "Video" + bộ lọc "Có video" */
+  hasVideo?: boolean;
 } & ListingZoneFields;
 
 /** Tọa độ mẫu quanh trung tâm TP. Cần Thơ (Ninh Kiều / Xuân Khánh / Cái Răng). */

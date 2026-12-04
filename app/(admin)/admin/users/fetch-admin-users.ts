@@ -21,6 +21,12 @@ export type AdminUserListItem = {
   role: string;
   isEmailVerified: boolean;
   authProvider: string;
+  /** Duyệt tin tự động — người đăng đã ký cam kết với admin */
+  listingAutoApprove?: {
+    enabled: boolean;
+    grantedAt: string | null;
+    note: string | null;
+  };
   landBalance: number;
   activeSubscription: {
     subscriptionId: number;

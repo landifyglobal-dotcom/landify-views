@@ -47,6 +47,8 @@ export type PersistedBrowseSearch = {
   areaMin: number;
   amenities: string[];
   serviceFeeFilter: 'all' | 'yes' | 'no';
+  /** Chỉ tin có video (tải lên hoặc YouTube / TikTok) */
+  videoOnly?: boolean;
   sortKey: string;
   showAdvanced?: boolean;
 };

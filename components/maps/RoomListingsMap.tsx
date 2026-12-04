@@ -33,7 +33,19 @@ import {
 } from '@/lib/listing-zones';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 import { MapMobileDrawer } from '@/components/maps/MapMobileDrawer';
-import { createBrandPinImage } from '@/lib/map-marker';
+import { SosPanel } from '@/components/sos/SosPanel';
+import { EmergencyListPanel } from '@/components/sos/EmergencyListPanel';
+import { PublicServiceListPanel } from '@/components/sos/PublicServiceListPanel';
+import { WardInfoCard } from '@/components/sos/WardInfoCard';
+import { useEmergencyLayer, type EmergencyMapData } from '@/components/sos/useEmergencyLayer';
+import {
+  createListingStatusDot,
+  LISTING_DOT_ACTIVE_COLOR,
+  LISTING_DOT_ACTIVE_STROKE,
+  LISTING_DOT_EXPIRED_COLOR,
+  LISTING_DOT_EXPIRED_STROKE,
+  LISTING_EXPIRED_OPACITY,
+} from '@/lib/map-marker';
 import { getMapAccountAction } from '@/app/actions/map-account-modal.actions';
 import { useStableByContent } from '@/lib/use-stable-by-content';
 import { MapNotificationRailButton, MapNotificationsPanel } from '@/components/maps/MapNotificationsPanel';
@@ -1085,6 +1097,8 @@ type MarkerVisualMode = 'dot' | 'price' | 'detail';
 const HTML_MARKER_CAP = 180;
 /** Zoom < mức này: GeoJSON cluster. Zoom ≥ mức này: HTML marker thích ứng. */
 const CLUSTER_BELOW_ZOOM = 10;
+/** Từ mức zoom này luôn hiện bong bóng chi tiết (giá + DTSD + loại phòng) */
+const DETAIL_MARKER_MIN_ZOOM = 15;
 /** Zoom < mức này: ẩn tiện ích để làm nổi tin đăng. */
 const UTILITIES_MIN_ZOOM = 10;
 
@@ -1105,6 +1119,8 @@ function resolveMarkerVisualMode(
   if (opts?.forceDetail) return 'detail';
   if (opts?.showPrices === false) return 'dot';
   if (zoom < 12 || (zoom < 13 && listingCount >= 8)) return 'dot';
+  // Zoom sâu: luôn hiện bong bóng chi tiết (giá + DTSD + loại phòng) dù nhiều tin
+  if (zoom >= DETAIL_MARKER_MIN_ZOOM) return 'detail';
   if (zoom < 14.2 || listingCount >= 18) return 'price';
   return 'detail';
 }
@@ -1119,7 +1135,13 @@ function createPriceMarkerElement(
   el.dataset.mode = mode;
   el.setAttribute('role', 'button');
   el.setAttribute('tabindex', '0');
-  el.setAttribute('aria-label', listing.title);
+  const recent = isListingRecentlyPosted(listing, LISTING_RECENT_POST_DAYS);
+  const expired = isListingExpired(listing);
+  // Tin hết hạn (không chọn) chìm xuống: nền nhạt, mờ, nằm dưới tin hoạt động
+  const faded = expired && !active;
+  const bubbleBg = active ? '#FFF8E0' : faded ? '#F1EEE4' : '#ffffff';
+
+  el.setAttribute('aria-label', expired ? `${listing.title} (hết hạn)` : listing.title);
   el.style.cssText = [
     'cursor:pointer',
     'margin:0',
@@ -1128,12 +1150,8 @@ function createPriceMarkerElement(
     'background:transparent',
     'line-height:0',
     'font-size:0',
-    `z-index:${active ? 6 : 1}`,
+    `z-index:${active ? 6 : faded ? 0 : 2}`,
   ].join(';');
-
-  const recent = isListingRecentlyPosted(listing, LISTING_RECENT_POST_DAYS);
-  const expired = isListingExpired(listing);
-  const bubbleBg = active ? '#FFF8E0' : '#ffffff';
 
   const column = document.createElement('div');
   column.className = 'room-map-marker-content';
@@ -1145,32 +1163,20 @@ function createPriceMarkerElement(
     'width:max-content',
     'line-height:0',
     'font-size:0',
-  ].join(';');
+  ]
+    .filter(Boolean)
+    .join(';');
 
   if (mode === 'dot') {
-    // Ghim thương hiệu (public/assets/png/icon-1024.png); mũi ghim = toạ độ (anchor bottom)
-    const pin = createBrandPinImage(active ? 30 : 22, { muted: expired });
-    column.append(pin);
-    if (active) {
-      pin.style.filter = 'drop-shadow(0 0 0 #F59E0B) drop-shadow(0 2px 6px rgba(245,158,11,0.75))';
-    }
-    if (recent && !expired) {
-      // Chấm đỏ góc trên: tin mới đăng
-      const badge = document.createElement('span');
-      badge.setAttribute('aria-hidden', 'true');
-      badge.style.cssText = [
-        'position:absolute',
-        'top:-1px',
-        'right:-2px',
-        'width:8px',
-        'height:8px',
-        'border-radius:9999px',
-        'background:#e11d48',
-        'border:1.5px solid #fff',
-        'box-sizing:border-box',
-      ].join(';');
-      column.append(badge);
-    }
+    // Điểm màu: vàng = tin hoạt động, vàng xám = hết hạn; tâm điểm = toạ độ (anchor center)
+    column.append(
+      // Tin hoạt động: lõi vàng + vòng đỏ lồng nhau
+      createListingStatusDot(active ? 22 : 16, {
+        expired,
+        ring: expired ? 2 : active ? 2 : 1.5,
+        selected: active,
+      }),
+    );
     el.append(column);
     return el;
   }
@@ -1193,14 +1199,15 @@ function createPriceMarkerElement(
       'font-size:11px',
     ].join(';');
 
-    // Ghim thương hiệu nhỏ thay chấm trạng thái (hết hạn → xám)
-    const dot = createBrandPinImage(11, { muted: expired, shadow: false });
-    dot.style.flexShrink = '0';
+    // Chấm trạng thái: vàng viền đỏ = hoạt động, vàng xám = hết hạn
+    const dot = createListingStatusDot(10, { expired, ring: 1.5, halo: false });
 
     const price = document.createElement('span');
     price.textContent = formatPriceTrieu(listing.price);
     price.style.cssText =
-      'color:#0f172a;font-size:11px;font-weight:800;line-height:1;white-space:nowrap;letter-spacing:-0.01em';
+      `color:${faded ? '#475569' : '#0f172a'};font-size:11px;font-weight:${
+        faded ? 700 : 800
+      };line-height:1;white-space:nowrap;letter-spacing:-0.01em`;
 
     pill.append(dot, price);
 
@@ -1257,9 +1264,8 @@ function createPriceMarkerElement(
     'font-size:12px',
   ].join(';');
 
-  // Ghim thương hiệu thay chấm trạng thái (hết hạn → xám)
-  const statusDot = createBrandPinImage(15, { muted: expired, shadow: false });
-  statusDot.style.flexShrink = '0';
+  // Chấm trạng thái: vàng viền đỏ = hoạt động, vàng xám = hết hạn
+  const statusDot = createListingStatusDot(12, { expired, ring: 1.5, halo: false });
 
   const texts = document.createElement('span');
   texts.style.cssText =
@@ -1269,7 +1275,7 @@ function createPriceMarkerElement(
   primary.textContent = `${formatPriceTrieu(listing.price)}/tháng`;
   primary.style.cssText = [
     'display:block',
-    'color:#0f172a',
+    `color:${faded ? '#475569' : '#0f172a'}`,
     'font-size:12px',
     'font-weight:800',
     'line-height:1.15',
@@ -1278,7 +1284,15 @@ function createPriceMarkerElement(
   ].join(';');
 
   const secondary = document.createElement('span');
-  secondary.textContent = `${listing.area} m² · ${listing.roomType}`;
+  // DTSD (diện tích sử dụng = listing.area) · loại phòng
+  secondary.textContent = [
+    listing.area > 0
+      ? `DTSD ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(listing.area)} m²`
+      : '',
+    listing.roomType?.trim() ?? '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   secondary.style.cssText = [
     'display:block',
     'color:#6b7280',
@@ -1286,7 +1300,7 @@ function createPriceMarkerElement(
     'font-weight:500',
     'line-height:1.15',
     'white-space:nowrap',
-    'max-width:120px',
+    'max-width:170px',
     'overflow:hidden',
     'text-overflow:ellipsis',
   ].join(';');
@@ -1408,29 +1422,44 @@ function ensureListingsClusterLayers(map: MapboxMap) {
     type: 'circle',
     source: LISTINGS_SOURCE_ID,
     filter: ['!', ['has', 'point_count']],
+    // Tin hoạt động vẽ đè lên tin hết hạn
+    layout: { 'circle-sort-key': ['case', ['==', ['get', 'expired'], 1], 0, 1] },
     paint: {
       'circle-color': [
         'case',
         ['==', ['get', 'expired'], 1],
-        '#94a3b8',
-        ['==', ['get', 'recent'], 1],
-        '#e11d48',
-        '#22c55e',
+        LISTING_DOT_EXPIRED_COLOR,
+        LISTING_DOT_ACTIVE_COLOR,
       ],
+      // Tin hoạt động: lõi vàng + vòng đỏ (stroke) lồng nhau; tin hết hạn nhỏ hơn
       'circle-radius': [
         'interpolate',
         ['linear'],
         ['zoom'],
         10,
-        5,
+        ['case', ['==', ['get', 'expired'], 1], 4.5, 5],
         13,
-        7,
+        ['case', ['==', ['get', 'expired'], 1], 5.5, 6.5],
         16,
-        9,
+        ['case', ['==', ['get', 'expired'], 1], 7, 8],
       ],
-      'circle-stroke-width': 2,
-      'circle-stroke-color': '#ffffff',
-      'circle-opacity': 0.95,
+      'circle-stroke-width': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        10,
+        ['case', ['==', ['get', 'expired'], 1], 1.5, 1.25],
+        16,
+        ['case', ['==', ['get', 'expired'], 1], 2, 1.75],
+      ],
+      'circle-stroke-color': [
+        'case',
+        ['==', ['get', 'expired'], 1],
+        LISTING_DOT_EXPIRED_STROKE,
+        LISTING_DOT_ACTIVE_STROKE,
+      ],
+      'circle-opacity': ['case', ['==', ['get', 'expired'], 1], LISTING_EXPIRED_OPACITY, 1],
+      'circle-stroke-opacity': ['case', ['==', ['get', 'expired'], 1], LISTING_EXPIRED_OPACITY, 1],
     },
   });
 
@@ -1490,6 +1519,7 @@ export function RoomListingsMap({
   posterScope: posterScopeProp,
   account: accountProp = null,
   seoFilters: seoFiltersProp = null,
+  emergency = null,
 }: {
   listings?: SampleRoomListing[];
   utilities?: MapNearbyPlace[];
@@ -1506,6 +1536,8 @@ export function RoomListingsMap({
   account?: MapAccount | null;
   /** Bộ lọc đọc từ URL SEO (/maps/phong-don/phuong-cai-rang…) — ưu tiên hơn bộ lọc đã lưu */
   seoFilters?: MapSeoFilters | null;
+  /** Bản đồ dịch vụ công /maps/dich-vu-cong (+ chế độ khẩn cấp /khan-cap): thay tin đăng bằng điểm Công an, cứu hộ, UBND… (giữ nguyên nền + công cụ) */
+  emergency?: EmergencyMapData | null;
 }) {
   // Trang bị dựng lại phía server (revalidatePath khi lưu trong modal tài khoản…) với dữ liệu y hệt
   // → giữ nguyên tham chiếu để bản đồ không vẽ lại.
@@ -1556,7 +1588,8 @@ export function RoomListingsMap({
   const seoFilters = useStableByContent(seoFiltersProp);
   /** Bộ lọc ban đầu theo URL SEO (null = URL không có bộ lọc → dùng bộ lọc đã lưu trong phiên) */
   const seoInitial = useMemo(() => (seoFilters ? seoToApplied(seoFilters) : null), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const persistedSearch = useMemo(() => readPersistedMapSearch(), []);
+  // Bản đồ khẩn cấp không mang bộ lọc tin đăng của phiên trước
+  const persistedSearch = useMemo(() => (emergency ? null : readPersistedMapSearch()), []); // eslint-disable-line react-hooks/exhaustive-deps
   const persistedApplied = persistedSearch?.applied;
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapboxMap | null>(null);
@@ -1754,6 +1787,25 @@ export function RoomListingsMap({
   const [wardOptions, setWardOptions] = useState<CanThoWardListItem[]>([]);
   const [wardsLayerReady, setWardsLayerReady] = useState(false);
   const wardsGeoRef = useRef<{ features?: WardGeoFeature[] } | null>(null);
+  const emergencyWards = useMemo(
+    () =>
+      wardsLayerReady && wardsGeoRef.current?.features
+        ? { sourceId: WARD_SOURCE_ID, features: wardsGeoRef.current.features }
+        : null,
+    [wardsLayerReady],
+  );
+  const emergencyLayer = useEmergencyLayer({
+    data: emergency,
+    map: mapReady ? mapRef.current : null,
+    mapReady,
+    isMobile,
+    wards: emergencyWards,
+    isMapToolActive: () => pinDropModeRef.current || polygonDrawModeRef.current || measureDrawModeRef.current,
+    // Điện thoại: hạ sheet xuống để thấy điểm vừa chọn + popup
+    onSelect: () => {
+      if (isMobile) setSheetSnap('peek');
+    },
+  });
   const [applied, setApplied] = useState<AppliedFilters>(() => {
     if (seoInitial) return seoInitial;
     if (initialWardCode) {
@@ -2069,13 +2121,13 @@ export function RoomListingsMap({
   const seoLinks = useMemo(() => relatedMapSeoLinks(appliedSeo), [appliedSeo]);
 
   useEffect(() => {
-    if (posterScope) return; // bản đồ theo người đăng giữ ?poster=
+    if (posterScope || emergency) return; // bản đồ theo người đăng giữ ?poster=; bản đồ khẩn cấp giữ URL riêng
     const href = mapSeoHref(buildMapSeoUrl(appliedSeo), new URLSearchParams(window.location.search));
     if (href !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, '', `${href}${window.location.hash}`);
     }
     document.title = appliedSeoMeta.title;
-  }, [appliedSeo, appliedSeoMeta.title, posterScope]);
+  }, [appliedSeo, appliedSeoMeta.title, posterScope, emergency]);
 
   useEffect(() => {
     pinDropModeRef.current = pinDropMode;
@@ -2384,6 +2436,13 @@ export function RoomListingsMap({
   isMobileRef.current = isMobile;
 
   /** Mở hướng dẫn: đưa giao diện về danh sách tin rồi chỉ giữ các bước có nút đang hiển thị */
+  /** SOS: mở bảng khẩn cấp, lấy tâm bản đồ làm vị trí dự phòng khi không có GPS */
+  const [sosCenter, setSosCenter] = useState<{ lat: number; lng: number } | null | undefined>(undefined);
+  const openSos = useCallback(() => {
+    const c = mapRef.current?.getCenter();
+    setSosCenter(c ? { lat: c.lat, lng: c.lng } : null);
+  }, []);
+
   const startTour = useCallback(() => {
     setMobileRailOpen(false);
     setPanelCollapsed(false);
@@ -2408,7 +2467,15 @@ export function RoomListingsMap({
 
   // Khách lần đầu: tự mở hướng dẫn khi bản đồ đã hiện (không mở nếu vào thẳng 1 tin / Tìm trọ / bản đồ người đăng)
   useEffect(() => {
-    if (posterScope || initialId || searchParams.get('searchAlert') || searchParams.get('timTro')) return;
+    if (
+      emergency ||
+      posterScope ||
+      initialId ||
+      searchParams.get('searchAlert') ||
+      searchParams.get('timTro') ||
+      searchParams.get('lop')
+    )
+      return;
     if (hasSeenMapTour()) return;
     const timer = window.setTimeout(startTour, 1200);
     return () => window.clearTimeout(timer);
@@ -2702,6 +2769,23 @@ export function RoomListingsMap({
     setPanelCollapsed(false);
   };
 
+  // /maps?lop=tien-ich (menu "Bản đồ tiện ích") → bật lớp tiện ích + mở panel chọn loại tiện ích;
+  // chưa bật loại nào (trạng thái đã lưu) → bật tất cả để bản đồ có điểm tiện ích ngay
+  const utilitiesFromUrlRef = useRef(!emergency && searchParams.get('lop') === 'tien-ich');
+  useEffect(() => {
+    if (!utilitiesFromUrlRef.current) return;
+    setLayerUtilities(true);
+    openUtilityKindsPanel();
+    if (isMobileViewport()) setSheetSnap('full');
+    // chỉ lần đầu
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!utilitiesFromUrlRef.current || !utilityKindNames.length) return;
+    utilitiesFromUrlRef.current = false;
+    setEnabledUtilityKinds((prev) => (prev.length ? prev : utilityKindNames));
+  }, [utilityKindNames]);
+
   // Mở từ link email / thông báo; /maps?timTro=1 (nút "Đăng ký tìm trọ") → mở sẵn form tạo yêu cầu
   useEffect(() => {
     if (focusAlertId) {
@@ -2772,6 +2856,7 @@ export function RoomListingsMap({
   // Giữ bộ lọc / gim / polygon qua loading & remount trong cùng tab
   // (không lưu selectedId — panel chi tiết chỉ mở theo thao tác hoặc ?id=)
   useEffect(() => {
+    if (emergency) return;
     saveMapSearchState({
       v: 1,
       // URL tương ứng trạng thái này (giống URL hiệu ứng đồng bộ ghi lên thanh địa chỉ)
@@ -2810,6 +2895,7 @@ export function RoomListingsMap({
     ward,
     appliedSeo,
     posterScope,
+    emergency,
   ]);
 
   useEffect(() => {
@@ -3350,7 +3436,8 @@ export function RoomListingsMap({
         });
         const marker = new mapboxgl.Marker({
           element: el,
-          anchor: 'bottom',
+          // Điểm màu: tâm = toạ độ; bong bóng giá: mũi nhọn đáy = toạ độ
+          anchor: mode === 'dot' ? 'center' : 'bottom',
           offset: [0, 0],
           pitchAlignment: 'viewport',
           rotationAlignment: 'viewport',
@@ -3722,6 +3809,22 @@ export function RoomListingsMap({
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-slate-900/40 text-sm font-medium text-white">
           Đang tải bản đồ…
         </div>
+      ) : null}
+
+      {sosCenter !== undefined ? (
+        <SosPanel fallbackCenter={sosCenter} onClose={() => setSosCenter(undefined)} />
+      ) : null}
+
+      {/* Bản đồ dịch vụ công: bấm nền → thông tin xã/phường + điểm hỗ trợ */}
+      {emergencyLayer.wardInfo ? (
+        <WardInfoCard
+          info={emergencyLayer.wardInfo}
+          theme={emergencyLayer.theme}
+          typeById={emergencyLayer.typeById}
+          isMobile={isMobile}
+          onClose={() => emergencyLayer.selectWard(null)}
+          onSelectPoint={emergencyLayer.select}
+        />
       ) : null}
 
       <div
@@ -4240,6 +4343,7 @@ export function RoomListingsMap({
             onOpenSearchAlerts={openSearchAlertPanel}
             onOpenFavorites={openFavoritesPanel}
             onOpenGuide={startTour}
+            onOpenSos={openSos}
           />
         ) : null}
         {/* Icon rail — máy tính (điện thoại dùng MapMobileDrawer) */}
@@ -4404,6 +4508,16 @@ export function RoomListingsMap({
           <div className="mt-2 flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-slate-200 pt-2.5">
             <button
               type="button"
+              onClick={openSos}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-rose-600 text-[10.5px] font-black tracking-tight text-white shadow-[0_4px_12px_rgba(225,29,72,0.4)] ring-2 ring-white transition hover:scale-105 hover:bg-rose-700"
+              title="SOS — Gọi 113/114/115/111, Công an, cứu hộ gần bạn"
+              aria-label="SOS — Hỗ trợ khẩn cấp"
+              aria-haspopup="dialog"
+            >
+              SOS
+            </button>
+            <button
+              type="button"
               onClick={startTour}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[15px] font-bold text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-[#115E59]"
               title="Hướng dẫn sử dụng bản đồ"
@@ -4534,6 +4648,7 @@ export function RoomListingsMap({
               <MapAccountPanel
                 account={account}
                 onClose={() => setShowAccountPanel(false)}
+                onOpenSos={openSos}
                 onAccountChanged={refreshAccount}
                 onOpenNotifications={openNotificationPanel}
                 onOpenSearchAlerts={(opts) => {
@@ -5203,6 +5318,12 @@ export function RoomListingsMap({
                   </Link>
                 </div>
               </div>
+            ) : emergency ? (
+              emergencyLayer.variant === 'all' ? (
+                <PublicServiceListPanel layer={emergencyLayer} />
+              ) : (
+                <EmergencyListPanel layer={emergencyLayer} />
+              )
             ) : (
               <div className="flex h-full min-h-0 flex-col">
                 {posterScope ? (
@@ -5501,7 +5622,16 @@ export function RoomListingsMap({
           >
             <span className="h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
             <span className="text-sm font-bold text-slate-800">
-              {sortedListings.length} tin · <span className="font-semibold text-[#115E59]">Kéo lên</span>
+              {emergency
+                ? `${emergencyLayer.visible.length} điểm ${emergencyLayer.variant === 'all' ? 'dịch vụ công' : 'khẩn cấp'}`
+                : `${sortedListings.length} tin`}{' '}
+              · <span
+                className={`font-semibold ${
+                  !emergency ? 'text-[#115E59]' : emergencyLayer.variant === 'all' ? 'text-amber-700' : 'text-rose-600'
+                }`}
+              >
+                Kéo lên
+              </span>
             </span>
           </button>
         ) : (

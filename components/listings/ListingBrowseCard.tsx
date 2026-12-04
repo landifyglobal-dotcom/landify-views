@@ -210,6 +210,17 @@ export function ListingBrowseCard({
           <span className="rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#115E59]">
             {listing.roomType}
           </span>
+          {listing.hasVideo ? (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm"
+              title="Tin có video phòng"
+            >
+              <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="currentColor" aria-hidden>
+                <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.6-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
+              </svg>
+              Video
+            </span>
+          ) : null}
           {listing.verifiedBroker ? (
             <span className="rounded-full bg-landifi-yellow px-2 py-0.5 text-[10px] font-bold text-landifi-ink">
               Môi giới xác minh
@@ -314,10 +325,18 @@ export function ListingBrowseCard({
             Cọc <span className="font-semibold text-slate-700">{depositSummary(listing, formatVnd, { short: true })}</span>
           </div>
           <div>
-            Điện <span className="font-semibold text-slate-700">{formatVnd(listing.electricPrice)}</span>
+            Điện{' '}
+            <span className="font-semibold text-slate-700">
+              {formatVnd(listing.electricPrice)}
+              <span className="font-normal text-slate-400">/kWh</span>
+            </span>
           </div>
           <div>
-            Nước <span className="font-semibold text-slate-700">{formatVnd(listing.waterPrice)}</span>
+            Nước{' '}
+            <span className="font-semibold text-slate-700">
+              {formatVnd(listing.waterPrice)}
+              <span className="font-normal text-slate-400">/m³</span>
+            </span>
           </div>
           <div>
             DV <span className="font-semibold text-slate-700">{formatVnd(listing.serviceFee)}</span>

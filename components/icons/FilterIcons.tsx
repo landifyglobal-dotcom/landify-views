@@ -33,6 +33,13 @@ const GLYPHS = {
       <path d="m20 20-4.2-4.2" />
     </>
   ),
+  /** Máy quay — tin có video */
+  video: (
+    <>
+      <rect x="3" y="6.5" width="12.5" height="11" rx="2" />
+      <path d="m15.5 10.5 5-3v9l-5-3" />
+    </>
+  ),
   sliders: (
     <>
       <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
@@ -364,7 +371,8 @@ export type FilterSection =
   | 'serviceFee'
   | 'amenities'
   | 'rules'
-  | 'notify';
+  | 'notify'
+  | 'video';
 
 const SECTION_GLYPH: Record<FilterSection, FilterGlyph> = {
   keyword: 'search',
@@ -378,6 +386,7 @@ const SECTION_GLYPH: Record<FilterSection, FilterGlyph> = {
   amenities: 'sofa',
   rules: 'clipboard',
   notify: 'bell',
+  video: 'video',
 };
 
 export function FilterIcon({ name, className }: { name: FilterSection; className?: string }) {

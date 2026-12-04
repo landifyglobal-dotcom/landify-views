@@ -5,8 +5,12 @@ import { putMedia, R2_ROOTS } from '@/lib/server/r2-storage';
 import {
   ALLOWED_IMAGE_EXT,
   ALLOWED_IMAGE_MIME,
+  ALLOWED_VIDEO_EXT,
+  ALLOWED_VIDEO_MIME,
   MAX_FILE_SIZE_BYTES,
   MAX_IMAGES,
+  MAX_VIDEO_SIZE_BYTES,
+  type ListingMediaKind,
 } from '@/lib/listing-media';
 
 function extFromFile(file: File) {
@@ -62,6 +66,53 @@ export async function saveListingImageFiles(
   }
 
   return { urls, error: null };
+}
+
+/**
+ * Lưu 1 file media tin đăng (ảnh hoặc video) — gọi từ Route Handler /api/listings/media, mỗi file 1 request.
+ * R2: tindang/{accountId}/media/{file}. Kiểm cả MIME lẫn đuôi file.
+ */
+export async function saveListingMediaFile(
+  file: File,
+  kind: ListingMediaKind,
+  ownerAccountId: number,
+): Promise<{ url: string | null; error: string | null }> {
+  if (!file || typeof file !== 'object' || !('size' in file) || file.size <= 0) {
+    return { url: null, error: 'Chưa chọn file.' };
+  }
+  const accountId = Math.trunc(Number(ownerAccountId));
+  if (!Number.isInteger(accountId) || accountId < 1) return { url: null, error: 'Thiếu tài khoản.' };
+
+  const mime = (file.type || '').toLowerCase();
+  const ext = path.extname(file.name || '').toLowerCase();
+  let saveExt: string;
+  if (kind === 'video') {
+    if (file.size > MAX_VIDEO_SIZE_BYTES) {
+      return { url: null, error: `Video vượt quá ${Math.round(MAX_VIDEO_SIZE_BYTES / 1024 / 1024)}MB.` };
+    }
+    if (!ALLOWED_VIDEO_EXT.has(ext) || (mime && !ALLOWED_VIDEO_MIME.has(mime))) {
+      return { url: null, error: 'Định dạng video không hỗ trợ. Dùng mp4, webm, mov.' };
+    }
+    saveExt = ext;
+  } else {
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      return { url: null, error: `Ảnh "${file.name}" vượt quá 5MB.` };
+    }
+    if (!ALLOWED_IMAGE_MIME.has(mime) && !ALLOWED_IMAGE_EXT.has(ext)) {
+      return { url: null, error: `Định dạng không hỗ trợ: ${file.name}. Dùng jpg, jpeg, png, webp.` };
+    }
+    saveExt = extFromFile(file);
+  }
+
+  const filename = `${Date.now().toString(36)}-${randomBytes(6).toString('hex')}${saveExt}`;
+  try {
+    const buf = Buffer.from(await file.arrayBuffer());
+    const { url } = await putMedia(R2_ROOTS.TIN_DANG, `${accountId}/media/${filename}`, buf);
+    return { url, error: null };
+  } catch (err) {
+    console.error(`[media] Lưu ${kind === 'video' ? 'video' : 'ảnh'} tin đăng thất bại`, err);
+    return { url: null, error: 'Không lưu được file, vui lòng thử lại.' };
+  }
 }
 
 /** Ảnh đại diện tài khoản — lưu local dưới public/uploads/avatars/{accountId}/ */

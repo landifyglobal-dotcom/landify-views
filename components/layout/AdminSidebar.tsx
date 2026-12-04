@@ -95,6 +95,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     children: [
       { href: '/admin/service-partners', label: 'Hồ sơ & đối tác' },
       { href: '/admin/service-partner-config', label: 'Loại dịch vụ & gói duy trì' },
+      { href: '/admin/support-contacts', label: 'Hỗ trợ / Cứu hộ' },
     ],
   },
 

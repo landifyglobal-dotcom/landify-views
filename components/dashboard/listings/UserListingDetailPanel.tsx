@@ -99,9 +99,18 @@ export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
             <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700"><ListingRichDescription source={listing.descriptionRich ?? listing.description} /></p>
           </section>
 
-          {reviewLinks.length > 0 ? (
+          {reviewLinks.length > 0 || listing.videoUrl ? (
             <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Video review</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Video</h2>
+              {listing.videoUrl ? (
+                <video
+                  src={listing.videoUrl}
+                  controls
+                  preload="metadata"
+                  playsInline
+                  className="aspect-video w-full rounded-lg bg-black"
+                />
+              ) : null}
               {reviewLinks.map((item) => {
                 if (item.platform === 'youtube') {
                   const embed = youtubeEmbedUrl(item.url);

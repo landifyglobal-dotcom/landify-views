@@ -280,7 +280,19 @@ export function AdminUsersManagement({
                     {sttStart + index + 1}
                   </td>
                   <td className="max-w-[180px] truncate px-3 py-2 text-slate-900">{row.email}</td>
-                  <td className="max-w-[140px] truncate px-3 py-2 text-slate-800">{row.fullname}</td>
+                  <td className="max-w-[160px] px-3 py-2 text-slate-800">
+                    <p className="truncate">{row.fullname}</p>
+                    {row.listingAutoApprove?.enabled ? (
+                      <span
+                        className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200"
+                        title={`Tin đăng được duyệt tự động${
+                          row.listingAutoApprove.note ? ` — ${row.listingAutoApprove.note}` : ''
+                        }`}
+                      >
+                        ✓ Duyệt tin tự động
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-2 text-slate-700">{row.phone || '—'}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-slate-700" title={row.accountType}>
                     {row.accountTypeLabel}
@@ -428,15 +440,42 @@ export function AdminUsersManagement({
                 <p className="mt-1 font-medium text-slate-900">{selectedUser.fullname || '—'}</p>
               </div>
 
+              <div
+                className={`rounded-lg border p-3 ${
+                  selectedUser.listingAutoApprove?.enabled
+                    ? 'border-emerald-200 bg-emerald-50/60'
+                    : 'border-slate-200'
+                }`}
+              >
+                <p className="text-xs text-slate-500">Kiểm duyệt tin đăng</p>
+                {selectedUser.listingAutoApprove?.enabled ? (
+                  <div className="mt-1 space-y-0.5">
+                    <p className="font-medium text-emerald-800">✓ Duyệt tin tự động (đã ký cam kết)</p>
+                    {selectedUser.listingAutoApprove.grantedAt ? (
+                      <p className="text-xs text-slate-600">
+                        Cấp lúc {formatDt(selectedUser.listingAutoApprove.grantedAt)}
+                      </p>
+                    ) : null}
+                    {selectedUser.listingAutoApprove.note ? (
+                      <p className="text-xs whitespace-pre-line text-slate-700">
+                        {selectedUser.listingAutoApprove.note}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-slate-700">Kiểm duyệt thường — tin chờ admin duyệt</p>
+                )}
+              </div>
+
               <div className="rounded-lg border border-slate-200 p-3">
                 <p className="text-xs text-slate-500">Thành viên tổ chức</p>
                 {selectedUser.accountType !== 'ORGANIZATION' ? (
                   <p className="mt-1 text-slate-500">Tài khoản cá nhân</p>
-                ) : selectedUser.organizationMembers.length === 0 ? (
+                ) : selectedUser?.organizationMembers?.length === 0 ? (
                   <p className="mt-1 text-slate-500">Chưa có thành viên</p>
                 ) : (
                   <div className="mt-2 space-y-2">
-                    {selectedUser.organizationMembers.map((member) => (
+                    {selectedUser?.organizationMembers?.map((member) => (
                       <div
                         key={member.memberAccountId}
                         className="rounded border border-slate-200 bg-slate-50 px-3 py-2"
