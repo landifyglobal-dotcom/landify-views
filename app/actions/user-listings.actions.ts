@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getMyProfile } from '@/app/actions/profile.actions';
 import { getAmenityCatalogAction } from '@/app/actions/admin-amenities.actions';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
@@ -12,7 +13,7 @@ import {
   type ListingReviewLink,
 } from '@/lib/listing-media';
 import { saveListingImageFiles } from '@/lib/listing-media.server';
-import { isStoredMediaUrl, R2_ROOTS } from '@/lib/server/r2-storage';
+import { isStoredMediaUrl, R2_ROOTS, storedMediaKey } from '@/lib/server/r2-storage';
 import { TURNSTILE_MISSING_MESSAGE, turnstileForwardHeaders } from '@/lib/turnstile.server';
 import { TURNSTILE_FIELD } from '@/lib/turnstile';
 import {
@@ -92,7 +93,7 @@ async function apiJson<T>(
     return { ok: false, error: 'Vui lòng đăng nhập lại.', status: 401 };
   }
 
-  const response = await fetch(`${API}${path}`, {
+  const response = await nestFetch(`${API}${path}`, {
     ...init,
     headers: {
       ...(headers || {}),
@@ -150,6 +151,10 @@ function rentalTermsFromForm(formData: FormData, existing?: UserListing | null) 
     depositMonths: pick('depositMonths'),
     maxOccupants: pick('maxOccupants'),
   };
+}
+
+function privacyLevelFromForm(raw: string): 0 | 1 | 2 {
+  return raw === '1' ? 1 : raw === '2' ? 2 : 0;
 }
 
 function asPosterType(raw: string): RoomListingPosterType {
@@ -500,7 +505,7 @@ export async function getNearbyListingsAction(opts: {
   }
 
   try {
-    const response = await fetch(`${API}/nearby?${qs}`, { cache: 'no-store' });
+    const response = await nestFetch(`${API}/nearby?${qs}`, { cache: 'no-store' });
     if (!response.ok) return [];
     const data = (await response.json()) as {
       items?: Array<{
@@ -609,7 +614,7 @@ export async function getMarketPriceStatsAction(opts: {
   }
 
   try {
-    const response = await fetch(`${API}/stats/market-price?${qs}`, { cache: 'no-store' });
+    const response = await nestFetch(`${API}/stats/market-price?${qs}`, { cache: 'no-store' });
     if (!response.ok) return null;
     const data = (await response.json()) as MarketPriceStats;
     if (!data || !Array.isArray(data.groups)) return null;
@@ -698,7 +703,7 @@ async function saveUserListingFromForm(
   const mediaFieldsSent = asTrimmed(formData, 'mediaFieldsSent') === '1';
   const videoUrl = asTrimmed(formData, 'videoUrl');
   // Chỉ nhận video đã tải lên Landify (R2 tindang/) — link YouTube / TikTok đi qua reviewLinks
-  if (videoUrl && !isStoredMediaUrl(videoUrl, R2_ROOTS.TIN_DANG)) {
+  if (videoUrl && !isStoredMediaUrl(videoUrl, R2_ROOTS.TIN_DANG) && videoUrl !== existing?.videoUrl) {
     return { error: 'Video không hợp lệ — hãy tải video lên lại.', message: null };
   }
 
@@ -731,6 +736,9 @@ async function saveUserListingFromForm(
     return { error: saved.error, message: null };
   }
 
+  const existingImageUrls = new Set(
+    [...(existing?.images ?? []), ...(existing?.imageItems ?? []).map((i) => i.url)].map((u) => String(u).trim()),
+  );
   const imageItems: ListingImageItem[] = [];
   for (const slot of orderedSlots) {
     if (slot.kind === 'file') {
@@ -743,7 +751,12 @@ async function saveUserListingFromForm(
       }
       imageItems.push({ url, priority: slot.priority });
     } else if (slot.url) {
-      imageItems.push({ url: slot.url, priority: slot.priority });
+      // Ảnh phải tải lên qua Landify (R2 tindang/); ảnh cũ đã có trên tin được giữ nguyên
+      const url = slot.url.trim();
+      if (!isStoredMediaUrl(url, R2_ROOTS.TIN_DANG) && !existingImageUrls.has(url)) {
+        return { error: 'Ảnh không hợp lệ — chỉ dùng ảnh tải lên từ máy (không dán link ảnh ngoài).', message: null };
+      }
+      imageItems.push({ url, priority: slot.priority });
     }
   }
 
@@ -800,6 +813,34 @@ async function saveUserListingFromForm(
     roomType: asTrimmed(formData, 'roomType') || existing?.roomType,
     isMultiZone,
   });
+
+  const existingImageIds = new Map<string, string>();
+  for (const item of existing?.imageItems ?? []) {
+    if (item.id) existingImageIds.set(item.url.trim(), item.id);
+  }
+  const imageRefs: Array<{ imageId: string } | { key: string }> = [];
+  for (const item of normalizedItems) {
+    const imageId = existingImageIds.get(item.url.trim());
+    if (imageId) {
+      imageRefs.push({ imageId });
+      continue;
+    }
+    const key = storedMediaKey(item.url, R2_ROOTS.TIN_DANG);
+    if (!key) {
+      return { error: 'Ảnh chưa được tải lên kho lưu trữ — hãy tải ảnh lên lại.', message: null };
+    }
+    imageRefs.push({ key });
+  }
+  let videoField: { videoKey?: string | null } = {};
+  if (mediaFieldsSent && videoUrl !== (existing?.videoUrl || '')) {
+    if (!videoUrl) {
+      videoField = { videoKey: null };
+    } else {
+      const key = storedMediaKey(videoUrl, R2_ROOTS.TIN_DANG);
+      if (!key) return { error: 'Video không hợp lệ — hãy tải video lên lại.', message: null };
+      videoField = { videoKey: key };
+    }
+  }
 
   const payload = {
     ...(opts.mode === 'update' ? { id: opts.listingId } : {}),
@@ -861,14 +902,13 @@ async function saveUserListingFromForm(
       : reviewParsed.links.length > 0
         ? reviewParsed.links
         : existing?.reviewLinks || [],
-    // '' = gỡ video (backend ghi null)
-    videoUrl: mediaFieldsSent ? videoUrl : existing?.videoUrl || '',
-    images: normalizedItems.map((item, index) => ({
-      imageUrl: item.url,
-      sortOrder: index,
-      isPrimary: index === 0,
-    })),
+    // API không nhận URL: video mới gửi key R2; null = gỡ; không gửi = giữ video cũ
+    ...videoField,
+    // Ảnh cũ của tin → id; ảnh mới tải lên R2 → key. Thứ tự mảng = thứ tự hiển thị
+    images: imageRefs,
     amenityLabels: amenities.length > 0 ? amenities : existing?.amenities || [],
+    // Ẩn vị trí (0 / 1 / 2) — form luôn gửi; không có field → giữ mức cũ
+    ...(formData.has('privacyLevel') ? { privacyLevel: privacyLevelFromForm(asTrimmed(formData, 'privacyLevel')) } : {}),
   };
 
   const result = await apiJson<NestListing>('/upsert-full', {

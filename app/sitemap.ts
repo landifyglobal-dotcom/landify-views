@@ -83,6 +83,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/maps`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/tin-tuc`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
     { url: `${base}/ho-tro`, changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${base}/chinh-sach`, changeFrequency: 'yearly', priority: 0.3 },
   ];
 
   // Bài viết + danh mục có bài (API đã loại bài noindex / chưa tới giờ đăng)

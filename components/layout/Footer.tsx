@@ -3,6 +3,7 @@ import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME, BRAND_SLOGAN } from '@/lib/bra
 import Image from 'next/image';
 import type { PublicSiteContact } from '@/lib/public-site-settings';
 import Link from 'next/link';
+import { POLICY_PATH } from '@/lib/platform-policy';
 
 const DEFAULT_CONTACT: PublicSiteContact = {
   hotline: '',
@@ -81,6 +82,7 @@ export function SiteFooter({ note, contact }: SiteFooterProps) {
   const supportLinks = [
     { href: '/ho-tro', label: 'Trung tâm hỗ trợ' },
     { href: '/ho-tro#faq', label: 'Câu hỏi thường gặp' },
+    { href: POLICY_PATH, label: 'Chính sách & bảo mật' },
     { href: '/#muc-tieu', label: `Về ${BRAND_NAME}` },
     ...(c.email ? [{ href: `mailto:${c.email}`, label: 'Gửi email hỗ trợ' }] : []),
   ];

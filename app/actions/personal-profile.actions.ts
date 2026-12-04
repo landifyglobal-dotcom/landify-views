@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { nestJson } from '@/lib/server/nest-json';
 import { normalizeProfileTheme, type ProfileThemeId } from '@/lib/profile-themes';
@@ -147,7 +148,7 @@ export async function getPublicPersonalProfile(code: string): Promise<PublicPers
   const raw = String(code || '').trim();
   if (!/^[A-Za-z0-9]{20}$/.test(raw)) return null;
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}/personal-profile/public/${encodeURIComponent(raw)}`, {
+    const res = await nestFetch(`${getNestApiBaseUrl()}/personal-profile/public/${encodeURIComponent(raw)}`, {
       cache: 'no-store',
     });
     if (!res.ok) return null;
@@ -188,7 +189,7 @@ export async function getPublicPersonalProfile(code: string): Promise<PublicPers
 /** Danh bạ môi giới: hồ sơ đã công khai + đã xác thực + hoàn thiện (trang /moi-gioi, sitemap) */
 export async function getPublicBrokerDirectory(): Promise<PublicBrokerCard[]> {
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}/personal-profile/public`, { cache: 'no-store' });
+    const res = await nestFetch(`${getNestApiBaseUrl()}/personal-profile/public`, { cache: 'no-store' });
     if (!res.ok) return [];
     const rows = (await res.json()) as Array<Record<string, unknown>>;
     return (Array.isArray(rows) ? rows : [])
@@ -218,9 +219,9 @@ export async function resolveAreaNames(
   const base = getNestApiBaseUrl();
   try {
     const [pRes, wRes] = await Promise.all([
-      fetch(`${base}/location-data/new/list-all-province`, { next: { revalidate: 86400 } }),
+      nestFetch(`${base}/location-data/new/list-all-province`, { next: { revalidate: 86400 } }),
       wardId
-        ? fetch(`${base}/location-data/new/list-ward/${encodeURIComponent(provinceId)}`, {
+        ? nestFetch(`${base}/location-data/new/list-ward/${encodeURIComponent(provinceId)}`, {
             next: { revalidate: 86400 },
           })
         : Promise.resolve(null),

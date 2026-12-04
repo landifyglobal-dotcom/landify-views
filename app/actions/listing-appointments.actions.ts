@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getMyProfile } from '@/app/actions/profile.actions';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
@@ -69,7 +70,7 @@ function errorMessage(payload: unknown, fallback: string) {
 async function callApi(path: string, init?: RequestInit) {
   // Khách lẻ không có token: API đặt lịch vẫn nhận, API quản lý sẽ trả 401
   const token = getAccessToken();
-  const res = await fetch(`${API()}${path}`, {
+  const res = await nestFetch(`${API()}${path}`, {
     ...init,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { NextResponse } from 'next/server';
 
 const UPDATE_DGN_POINTS_URL =
@@ -19,7 +20,7 @@ export async function DELETE(request: Request) {
   }
 
   try {
-    const response = await fetch(UPDATE_DGN_POINTS_URL, {
+    const response = await nestFetch(UPDATE_DGN_POINTS_URL, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',

@@ -4,12 +4,16 @@ export type UserListingStatus = 'pending' | 'active' | 'expired' | 'rejected' | 
 
 export type ListingImageItem = {
   url: string;
+  /** listing_images.id — ảnh đã lưu của tin (API nhận id thay cho URL) */
+  id?: string;
   /** 0 = ưu tiên cao nhất (ảnh đại diện) */
   priority: number;
 };
 
 export type UserListing = SampleRoomListing & {
   ownerAccountId: number;
+  /** Mức ẩn vị trí chủ tin đã chọn (form sửa tin) */
+  requestedPrivacyLevel?: 0 | 1 | 2;
   status: UserListingStatus;
   /** Backend tính: expired_at < now. Tin hết hạn vẫn hiển thị nhưng nằm cuối danh sách. */
   isExpired?: boolean;

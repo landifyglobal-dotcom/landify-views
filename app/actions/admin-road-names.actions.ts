@@ -1,4 +1,5 @@
 'use server';
+import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
@@ -134,7 +135,7 @@ export async function getRoadNamesAction(params?: {
   qs.set('limit', String(params?.limit ?? 200));
 
   try {
-    const response = await fetch(`${API}?${qs.toString()}`, { cache: 'no-store' });
+    const response = await nestFetch(`${API}?${qs.toString()}`, { cache: 'no-store' });
     if (!response.ok) {
       return { items: [], total: 0, page: 1, limit: 200, totalPages: 1 };
     }
@@ -164,7 +165,7 @@ export async function getDistinctRoadNamesByWardAction(
   if (status) qs.set('status', status);
 
   try {
-    const response = await fetch(`${API}/distinct-names?${qs.toString()}`, {
+    const response = await nestFetch(`${API}/distinct-names?${qs.toString()}`, {
       cache: 'no-store',
     });
     if (!response.ok) return [];
@@ -204,7 +205,7 @@ export async function getNearestRoadNameAction(params: {
   if (params.wardId) qs.set('wardId', params.wardId);
 
   try {
-    const response = await fetch(`${API}/nearest?${qs.toString()}`, {
+    const response = await nestFetch(`${API}/nearest?${qs.toString()}`, {
       cache: 'no-store',
     });
     if (!response.ok) return null;
@@ -246,7 +247,7 @@ export async function getRoadMapFocusAction(
 
   const qs = new URLSearchParams({ wardId: wid, name: roadName });
   try {
-    const response = await fetch(`${API}/focus?${qs.toString()}`, {
+    const response = await nestFetch(`${API}/focus?${qs.toString()}`, {
       cache: 'no-store',
     });
     if (!response.ok) return null;
@@ -296,7 +297,7 @@ export async function getAdminRoadNames(params?: {
   qs.set('limit', String(limit));
 
   try {
-    const response = await fetch(`${API}?${qs.toString()}`, { cache: 'no-store' });
+    const response = await nestFetch(`${API}?${qs.toString()}`, { cache: 'no-store' });
     if (!response.ok) {
       return { items: [], total: 0, page: 1, limit, totalPages: 1 };
     }
@@ -328,7 +329,7 @@ export async function createRoadNameAction(
   if (!name) return { error: 'Vui lòng nhập tên đường / hẻm.', message: null };
 
   try {
-    const response = await fetch(API, {
+    const response = await nestFetch(API, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -376,7 +377,7 @@ export async function updateRoadNameAction(
   if (!name) return { error: 'Vui lòng nhập tên đường / hẻm.', message: null };
 
   try {
-    const response = await fetch(`${API}/${encodeURIComponent(id)}`, {
+    const response = await nestFetch(`${API}/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({
@@ -410,7 +411,7 @@ export async function deleteRoadNameAction(formData: FormData) {
   if (!id) return;
 
   try {
-    const response = await fetch(`${API}/${encodeURIComponent(id)}`, {
+    const response = await nestFetch(`${API}/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers,
       cache: 'no-store',

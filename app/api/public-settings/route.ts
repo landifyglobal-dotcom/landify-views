@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { NextResponse } from 'next/server';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import {
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${getNestApiBaseUrl()}/account/public/settings`,
       {
         method: 'GET',

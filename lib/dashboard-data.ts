@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { redirect } from 'next/navigation';
@@ -20,7 +21,7 @@ export async function fetchUserFilesStorage(): Promise<{ totalBytes: number; fil
       fromDate: '1970-01-01',
       toDate,
     });
-    const response = await fetch(`${getNestApiBaseUrl()}/statistical-account/item-file-uploads?${params.toString()}`, {
+    const response = await nestFetch(`${getNestApiBaseUrl()}/statistical-account/item-file-uploads?${params.toString()}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

@@ -1,8 +1,10 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { revalidatePath } from 'next/cache';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
+import { getMyUserListing } from '@/app/actions/user-listings.actions';
 import {
   mapNestZone,
   type ListingDisplayMode,
@@ -63,7 +65,7 @@ async function call(
   const token = getAccessToken();
   if (!token) return { ok: false, error: 'Vui lòng đăng nhập lại.' };
   try {
-    const response = await fetch(`${API}${path}`, {
+    const response = await nestFetch(`${API}${path}`, {
       method: init.method,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -122,6 +124,26 @@ async function stateResult(
 
 const idOk = (v: string | number) => /^\d+$/.test(String(v));
 
+/**
+ * API không nhận URL ảnh: đổi ảnh khu (URL chọn trong ảnh của tin) → id ảnh (listing_images.id).
+ * Ảnh chưa lưu vào tin (vừa tải, chưa bấm lưu tin) chưa có id → bỏ qua.
+ */
+async function withImageIds<T extends ZoneInput>(
+  listingId: string,
+  input: T,
+): Promise<Omit<T, 'images'> & { imageIds?: string[] }> {
+  const { images, ...rest } = input;
+  if (images === undefined) return rest;
+  const listing = await getMyUserListing(listingId);
+  const idByUrl = new Map(
+    (listing?.imageItems ?? []).filter((i) => i.id).map((i) => [i.url.trim(), i.id as string]),
+  );
+  const imageIds = images
+    .map((url) => idByUrl.get(String(url).trim()))
+    .filter((id): id is string => Boolean(id));
+  return { ...rest, imageIds };
+}
+
 export async function getListingZonesAction(listingId: string): Promise<ZoneActionResult> {
   if (!idOk(listingId)) return { ok: false, error: 'Tin không hợp lệ' };
   const res = await call(`/${listingId}/zones`, { method: 'GET' });
@@ -142,7 +164,8 @@ export async function createZoneAction(
   input: ZoneInput & { generate?: GenerateRoomsInput },
 ): Promise<ZoneActionResult> {
   if (!idOk(listingId)) return { ok: false, error: 'Tin không hợp lệ' };
-  const { generate, ...zone } = input;
+  const { generate, ...zoneInput } = input;
+  const zone = await withImageIds(listingId, zoneInput);
   const res = await call(`/${listingId}/zones`, {
     method: 'POST',
     body: { ...zone, ...(generate && generate.count > 0 ? { rooms: { generate } } : {}) },
@@ -156,7 +179,10 @@ export async function updateZoneAction(
   input: ZoneInput,
 ): Promise<ZoneActionResult> {
   if (!idOk(listingId) || !idOk(zoneId)) return { ok: false, error: 'Khu không hợp lệ' };
-  const res = await call(`/${listingId}/zones/${zoneId}`, { method: 'PATCH', body: input });
+  const res = await call(`/${listingId}/zones/${zoneId}`, {
+    method: 'PATCH',
+    body: await withImageIds(listingId, input),
+  });
   return stateResult(listingId, res, 'Đã lưu khu');
 }
 
@@ -213,7 +239,7 @@ export async function removeRoomAction(listingId: string, roomId: string): Promi
 /** Loại phòng đang bật — dùng cho form khu */
 export async function getZoneRoomTypesAction(): Promise<Array<{ id: number; name: string }>> {
   try {
-    const response = await fetch(`${API}/room-types`, { cache: 'no-store' });
+    const response = await nestFetch(`${API}/room-types`, { cache: 'no-store' });
     if (!response.ok) return [];
     const rows = (await response.json()) as Array<{ id?: unknown; name?: unknown; isActive?: unknown }>;
     return (Array.isArray(rows) ? rows : [])

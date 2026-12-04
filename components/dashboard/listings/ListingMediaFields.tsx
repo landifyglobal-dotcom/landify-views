@@ -78,8 +78,13 @@ export const ListingMediaFields = forwardRef<
     /** Video đã tải lên trước đó (sửa tin) */
     initialVideoUrl?: string | null;
     onPreviewChange?: (urls: string[]) => void;
+    /** Có video đã tải lên xong (thanh điểm chất lượng tin) */
+    onVideoChange?: (hasVideo: boolean) => void;
   }
->(function ListingMediaFields({ initialImages = [], initialReviews = [], initialVideoUrl, onPreviewChange }, ref) {
+>(function ListingMediaFields(
+  { initialImages = [], initialReviews = [], initialVideoUrl, onPreviewChange, onVideoChange },
+  ref,
+) {
   const [images, setImages] = useState<LocalImage[]>(() =>
     reindexPriorities(
       [...initialImages]
@@ -138,6 +143,11 @@ export const ListingMediaFields = forwardRef<
         .filter(Boolean) as string[],
     );
   }, [images, onPreviewChange]);
+
+  const hasReadyVideo = Boolean(video?.url && !video.upload);
+  useEffect(() => {
+    onVideoChange?.(hasReadyVideo);
+  }, [hasReadyVideo, onVideoChange]);
 
   useImperativeHandle(ref, () => ({
     appendToFormData(formData: FormData, opts?: { allowEmpty?: boolean }) {

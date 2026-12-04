@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import {
@@ -67,7 +68,7 @@ async function apiJson<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await nestFetch(url, {
       ...init,
       headers: { ...headers, ...(init?.headers || {}) },
       cache: 'no-store',
@@ -199,7 +200,7 @@ export async function deletePaymentMethodAction(id: number): Promise<PaymentMeth
 /** Công khai: tài khoản đang bật — dùng cho trang thanh toán của người dùng. */
 export async function getPublicPaymentMethods(): Promise<PaymentMethod[]> {
   try {
-    const response = await fetch(PUBLIC_API, { next: { revalidate: 60 } });
+    const response = await nestFetch(PUBLIC_API, { next: { revalidate: 60 } });
     if (!response.ok) return [];
     return normalizePaymentMethodList(await response.json());
   } catch {

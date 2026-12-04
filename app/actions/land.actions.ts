@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { revalidatePath } from 'next/cache';
@@ -160,7 +161,7 @@ export async function getLandWallet(): Promise<LandWallet | null> {
   if (!headers) return null;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/land/wallet`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/land/wallet`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -187,7 +188,7 @@ export async function topupLandAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/land/topup`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/land/topup`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ amount, ...(note ? { note } : {}) }),
@@ -231,7 +232,7 @@ export async function createLandTopupPaymentAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/payment-banking/topup`, {
+    const response = await nestFetch(`${API_BASE_URL}/payment-banking/topup`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ packetId }),
@@ -284,7 +285,7 @@ export async function buySubscriptionByLandAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/subscriptions/purchase`, {
+    const response = await nestFetch(`${API_BASE_URL}/subscriptions/purchase`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ packageId }),
@@ -299,7 +300,7 @@ export async function buySubscriptionByLandAction(
 
     // Fallback legacy endpoint để tránh lỗi 500 từ gateway chưa restart đồng bộ.
     if (response.status >= 500) {
-      const legacyResponse = await fetch(`${API_BASE_URL}/auth/subscriptions/buy-by-land`, {
+      const legacyResponse = await nestFetch(`${API_BASE_URL}/auth/subscriptions/buy-by-land`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ packetId: packageId }),
@@ -339,7 +340,7 @@ export async function getLandTransactions(params?: {
   const limit = Math.min(100, Math.max(1, Number(params?.limit || 10)));
 
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/auth/land/transactions?page=${page}&limit=${limit}`,
       {
         method: 'GET',
@@ -366,7 +367,7 @@ export async function getMyTopupPayments(params?: {
   const limit = Math.min(100, Math.max(1, Number(params?.limit || 10)));
 
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/payment-banking/topup?page=${page}&limit=${limit}`,
       {
         method: 'GET',
@@ -388,7 +389,7 @@ export async function getMyTopupPaymentDetail(id: number): Promise<TopupPaymentI
   if (!Number.isFinite(id) || id <= 0) return null;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/payment-banking/topup/${id}`, {
+    const response = await nestFetch(`${API_BASE_URL}/payment-banking/topup/${id}`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -405,7 +406,7 @@ export async function getMyActiveSubscription(): Promise<ActiveSubscription | nu
   const headers = getAuthHeaders();
   if (!headers) return null;
   try {
-    const response = await fetch(`${API_BASE_URL}/subscriptions/me/active`, {
+    const response = await nestFetch(`${API_BASE_URL}/subscriptions/me/active`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -424,7 +425,7 @@ export async function getMyGisItemUploadUsage(): Promise<number | null> {
   if (!headers) return null;
   try {
     const qs = new URLSearchParams({ page: '1', limit: '1' });
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/controller-gis/upload-data/my-uploads?${qs.toString()}`,
       {
         method: 'GET',
@@ -458,7 +459,7 @@ export async function getMyItemUploadFormatBreakdownAllTime(): Promise<ItemUploa
       fromDate: '1970-01-01',
       toDate,
     });
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/statistical-account/item-file-uploads?${query.toString()}`,
       {
         method: 'GET',
@@ -500,7 +501,7 @@ export async function consumeQuotaAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/usage/consume`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/usage/consume`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -567,7 +568,7 @@ export async function getActiveTopupPacketsForBilling(): Promise<BillingPacket[]
   if (!headers) return [];
 
   try {
-    const response = await fetch(`${API_BASE_URL}/payment-banking/topup-packets?page=1&limit=100`, {
+    const response = await nestFetch(`${API_BASE_URL}/payment-banking/topup-packets?page=1&limit=100`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -594,7 +595,7 @@ export async function getActiveServicePackagesForBilling(
     params.set('limit', '100');
     if (targetType) params.set('targetType', targetType);
 
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/subscriptions/packages/catalog?${params.toString()}`,
       {
         method: 'GET',

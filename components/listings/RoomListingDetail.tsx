@@ -29,6 +29,7 @@ import {
   isValidListingMapCoords,
   type ListingMapNearbyMarker,
 } from '@/components/maps/ListingLocationMap';
+import { PRIVACY_PUBLIC_NOTE } from '@/lib/location-privacy';
 import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
 import { ListingContactCard } from '@/components/listings/ListingContactCard';
 import { ListingNearbyAmenities } from '@/components/listings/ListingNearbyAmenities';
@@ -530,7 +531,9 @@ export function RoomListingDetail({
   };
 
   const placeLine = [listing.ward, listing.district, 'Cần Thơ'].filter(Boolean).join(', ');
-  const hasValidCoords = isValidListingMapCoords(listing.lat, listing.lng);
+  // Tin ẩn vị trí đang chờ tính ghim công khai → không có toạ độ thật để vẽ
+  const hasValidCoords = !listing.locationPending && isValidListingMapCoords(listing.lat, listing.lng);
+  const locationHidden = (listing.privacyLevel ?? 0) > 0;
   const titleTiming = formatListingTitleTiming(listing);
 
   return (
@@ -653,6 +656,9 @@ export function RoomListingDetail({
                       </svg>
                       <span className="min-w-0">{listing.address}</span>
                     </p>
+                    {locationHidden ? (
+                      <p className="mt-1 pl-[22px] text-[12px] text-slate-500">{PRIVACY_PUBLIC_NOTE}</p>
+                    ) : null}
                     <p className={`mt-1 pl-[22px] text-[13px] ${titleTiming.kind === 'expired' ? 'text-slate-400' : 'text-slate-500'}`}>
                       {titleTiming.text}
                     </p>
@@ -799,6 +805,13 @@ export function RoomListingDetail({
                   nearbyPlaces={nearbyMapMarkers}
                   radiusKm={nearbyRadiusKm}
                 />
+                {locationHidden ? (
+                  // Ghim chỉ là ước tính trên tuyến đường — không đưa toạ độ / chỉ đường để tránh dẫn người thuê sai chỗ
+                  <p className="px-4 py-2.5 text-[11px] leading-snug text-slate-500 sm:px-5">
+                    Vị trí ước tính trong bán kính khoảng {listing.privacyRadiusM || '—'} m quanh ghim.{' '}
+                    Liên hệ người đăng để xem địa chỉ chính xác.
+                  </p>
+                ) : (
                 <div className="flex items-center justify-between gap-2 px-4 py-2.5 text-[11px] text-slate-500 sm:px-5">
                   <span>
                     {listing.lat.toFixed(5)}, {listing.lng.toFixed(5)}
@@ -812,6 +825,7 @@ export function RoomListingDetail({
                     Google Maps
                   </a>
                 </div>
+                )}
                 <Link
                   href={`/maps?id=${encodeURIComponent(listing.id)}`}
                   className="flex items-center gap-3 bg-[#115E59] px-4 py-3.5 text-white transition hover:brightness-110 sm:px-5"

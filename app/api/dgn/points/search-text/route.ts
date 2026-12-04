@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { NextResponse } from 'next/server';
 
 const DGN_POINTS_SEARCH_TEXT_URL =
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const response = await fetch(DGN_POINTS_SEARCH_TEXT_URL, {
+    const response = await nestFetch(DGN_POINTS_SEARCH_TEXT_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

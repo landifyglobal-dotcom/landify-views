@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 
 export type ProvinceOption = {
@@ -13,7 +14,7 @@ export type ProvinceOption = {
 export async function listProvincesAction(): Promise<ProvinceOption[]> {
   const base = getNestApiBaseUrl();
   try {
-    const res = await fetch(`${base}/location-data/new/list-all-province`, {
+    const res = await nestFetch(`${base}/location-data/new/list-all-province`, {
       cache: 'no-store',
     });
     if (!res.ok) {

@@ -1,4 +1,5 @@
 'use server';
+import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
@@ -43,7 +44,7 @@ export async function reportListingAction(input: {
     return { ok: false, error: 'Mô tả tối đa 1000 ký tự.' };
   }
 
-  const response = await fetch(`${API}/${encodeURIComponent(listingId)}/report`, {
+  const response = await nestFetch(`${API}/${encodeURIComponent(listingId)}/report`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,

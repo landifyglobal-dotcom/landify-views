@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { NextResponse } from 'next/server';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { setAccessToken } from '@/lib/cookies';
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${API_BASE_URL}/auth/google`, {
+    upstream = await nestFetch(`${API_BASE_URL}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

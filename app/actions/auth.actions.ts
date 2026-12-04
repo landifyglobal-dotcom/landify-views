@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, setAccessToken } from '@/lib/cookies';
 import { TURNSTILE_FIELD } from '@/lib/turnstile';
 import { TURNSTILE_MISSING_MESSAGE, turnstileForwardHeaders } from '@/lib/turnstile.server';
@@ -95,7 +96,7 @@ export async function loginAction(
   let roleForRedirect: unknown = null;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...turnstileForwardHeaders(turnstileToken) },
       body: JSON.stringify({ email, password }),
@@ -120,7 +121,7 @@ export async function loginAction(
     roleForRedirect = payload?.profile?.role;
     if (!roleForRedirect) {
       try {
-        const profileResponse = await fetch(`${API_BASE_URL}/auth/profile-me`, {
+        const profileResponse = await nestFetch(`${API_BASE_URL}/auth/profile-me`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -146,7 +147,7 @@ export async function loginAction(
       const ua = String(formData.get('userAgent') ?? '').trim();
 
       try {
-        await fetch(`${API_BASE_URL}/auth/register-device`, {
+        await nestFetch(`${API_BASE_URL}/auth/register-device`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -230,7 +231,7 @@ export async function registerAction(
   if (!turnstileToken) return { error: TURNSTILE_MISSING_MESSAGE };
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/register`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...turnstileForwardHeaders(turnstileToken) },
       body,
@@ -258,10 +259,14 @@ export async function resendVerificationEmailAction(
     return { error: 'Email là bắt buộc', message: null };
   }
 
+  // Cloudflare Turnstile (NestJS: @TurnstileAction('gui-lai-xac-minh')) — chống spam email
+  const turnstileToken = String(formData.get(TURNSTILE_FIELD) ?? '').trim();
+  if (!turnstileToken) return { error: TURNSTILE_MISSING_MESSAGE, message: null };
+
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/resend-verification-email`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/resend-verification-email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...turnstileForwardHeaders(turnstileToken) },
       body: JSON.stringify({ email }),
       cache: 'no-store',
     });
@@ -309,7 +314,7 @@ export async function forgotPasswordAction(
   if (!turnstileToken) return { error: TURNSTILE_MISSING_MESSAGE, message: null };
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...turnstileForwardHeaders(turnstileToken) },
       body: JSON.stringify({ email }),
@@ -356,7 +361,7 @@ export async function resetPasswordAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/reset-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, newPassword }),

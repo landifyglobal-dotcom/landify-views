@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { normalizeEntitlement, normalizeWallet } from '@/lib/billing';
@@ -13,7 +14,7 @@ const ADMIN_ROLES = new Set(['ADMIN', 'MANAGER']);
  */
 async function softGet<T>(token: string, path: string): Promise<T | null> {
   try {
-    const response = await fetch(`${getNestApiBaseUrl()}${path}`, {
+    const response = await nestFetch(`${getNestApiBaseUrl()}${path}`, {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       cache: 'no-store',
     });

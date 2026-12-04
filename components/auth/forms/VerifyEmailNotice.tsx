@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { StatusAlert } from '@/components/ui/StatusAlert';
 import Link from 'next/link';
 import { useFormState } from 'react-dom';
+import { FormTurnstileField } from '@/components/security/FormTurnstileField';
+import { TURNSTILE_ACTION_RESEND_VERIFICATION } from '@/lib/turnstile';
 
 const INITIAL_STATE: VerifyEmailActionState = { error: null, message: null };
 
@@ -44,6 +46,10 @@ export function VerifyEmailNotice({ email, status }: VerifyEmailNoticeProps) {
 
       <form action={formAction} className="space-y-4">
         <input type="hidden" name="email" value={email} />
+        {/* Chống robot spam email — NestJS @TurnstileAction('gui-lai-xac-minh') */}
+        {email ? (
+          <FormTurnstileField action={TURNSTILE_ACTION_RESEND_VERIFICATION} resetSignal={state} />
+        ) : null}
         <Button type="submit" variant="outline" className="w-full" disabled={!email}>
           Gửi lại email xác thực
         </Button>

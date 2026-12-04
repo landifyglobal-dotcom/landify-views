@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -13,7 +14,7 @@ export async function GET() {
   }
 
   try {
-    const response = await fetch(UPSTREAM_URL, {
+    const response = await nestFetch(UPSTREAM_URL, {
       headers: {
         Authorization: `Bearer ${token}`,
       },

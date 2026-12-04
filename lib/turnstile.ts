@@ -13,6 +13,7 @@ export const TURNSTILE_ACTION_POST_LISTING = 'dang-tin';
 export const TURNSTILE_ACTION_REGISTER = 'dang-ky';
 export const TURNSTILE_ACTION_LOGIN = 'dang-nhap';
 export const TURNSTILE_ACTION_FORGOT_PASSWORD = 'quen-mat-khau';
+export const TURNSTILE_ACTION_RESEND_VERIFICATION = 'gui-lai-xac-minh';
 export const TURNSTILE_ACTION_CONTACT_SELLER = 'lien-he-nguoi-ban';
 export const TURNSTILE_ACTION_BOOK_VIEWING = 'dat-lich-xem-phong';
 

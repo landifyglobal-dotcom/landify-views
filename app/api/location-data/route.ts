@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { NextResponse } from 'next/server';
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
 
   const base = getNestApiBaseUrl();
   const endpoint = buildLocationPath(mode, type, parentId);
-  const response = await fetch(`${base}${endpoint}`, { cache: 'no-store' });
+  const response = await nestFetch(`${base}${endpoint}`, { cache: 'no-store' });
   const json = await response.json();
   return NextResponse.json(json, { status: response.status });
 }

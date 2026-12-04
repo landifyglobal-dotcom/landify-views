@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { revalidatePath } from 'next/cache';
@@ -76,7 +77,7 @@ export async function getOrganizationMembers(params?: {
   const limit = Math.min(100, Math.max(1, Number(params?.limit || 10)));
 
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/auth/organization/members?page=${page}&limit=${limit}`,
       {
         method: 'GET',
@@ -103,7 +104,7 @@ export async function getPendingOrganizationInvitations(params?: {
   const limit = Math.min(100, Math.max(1, Number(params?.limit || 10)));
 
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/auth/organization/invitations/pending?page=${page}&limit=${limit}`,
       {
         method: 'GET',
@@ -134,7 +135,7 @@ export async function removeOrganizationMemberAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/organization/members/${memberAccountId}`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/organization/members/${memberAccountId}`, {
       method: 'DELETE',
       headers,
       cache: 'no-store',
@@ -168,7 +169,7 @@ export async function inviteOrganizationMemberAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/organization/invite-member`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/organization/invite-member`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ email }),
@@ -207,7 +208,7 @@ export async function resendOrganizationInvitationAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/organization/invitations/${invitationId}/resend`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/organization/invitations/${invitationId}/resend`, {
       method: 'POST',
       headers,
       cache: 'no-store',
@@ -239,7 +240,7 @@ export async function cancelOrganizationInvitationAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/organization/invitations/${invitationId}`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/organization/invitations/${invitationId}`, {
       method: 'DELETE',
       headers,
       cache: 'no-store',
@@ -266,7 +267,7 @@ async function handleInvitationToken(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/organization/invitation/${endpoint}`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/organization/invitation/${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: normalized }),

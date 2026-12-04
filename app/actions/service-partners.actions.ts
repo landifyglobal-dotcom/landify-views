@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import type {
   AdminServicePartner,
   AdminServicePartnerRow,
@@ -19,7 +20,7 @@ type Result = { ok: boolean; error: string | null; message?: string | null };
 /** API công khai (không cần đăng nhập) — cache ngắn để trang tin không gọi lại liên tục */
 async function publicGet<T>(path: string, revalidate = 60): Promise<T | null> {
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}${path}`, { next: { revalidate } });
+    const res = await nestFetch(`${getNestApiBaseUrl()}${path}`, { next: { revalidate } });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;

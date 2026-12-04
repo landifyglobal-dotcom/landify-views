@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 
@@ -12,7 +13,7 @@ export async function serverApiFetch(path: string, init?: RequestInit) {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await nestFetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers,
     cache: 'no-store',

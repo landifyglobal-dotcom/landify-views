@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { revalidatePath } from 'next/cache';
@@ -72,7 +73,7 @@ export async function getMyApiKeys(): Promise<MyApiKeys | null> {
   const headers = getAuthHeaders();
   if (!headers) return null;
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/api-keys/me`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/api-keys/me`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -91,7 +92,7 @@ export async function generateMyApiKeysAction(
   const headers = getAuthHeaders();
   if (!headers) return { error: 'Vui lòng đăng nhập lại.', message: null };
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/api-keys/generate`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/api-keys/generate`, {
       method: 'POST',
       headers,
       cache: 'no-store',

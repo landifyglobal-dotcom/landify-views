@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
@@ -35,7 +36,7 @@ export default async function TinDangTroLegacySlugPage({ params }: PageProps) {
   const key = String(params.slug || '').trim();
   if (!key) notFound();
 
-  const response = await fetch(
+  const response = await nestFetch(
     `${getNestApiBaseUrl()}/listings/${encodeURIComponent(key)}?countView=1`,
     { cache: 'no-store' },
   );

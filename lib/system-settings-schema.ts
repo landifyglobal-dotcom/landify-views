@@ -6,7 +6,9 @@ export type SystemSettingGroupId =
   | 'map_search'
   | 'auth'
   | 'contact'
-  | 'billing';
+  | 'billing'
+  | 'scoring'
+  | 'location_privacy';
 
 export type SystemSettingField = {
   key: string;
@@ -354,6 +356,200 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         label: 'Bật chế độ bảo trì',
         hint:
           'Sau khi bật, chế độ bảo trì có hiệu lực sau 5 phút. Tắt thì hết ngay. Site công khai sẽ hiển thị trang bảo trì.',
+      },
+    ],
+  },
+  {
+    // Khoá & mặc định khớp nestjs-gis-ms apps/common/scoring.constant.ts (SCORING_SETTING_SEEDS)
+    id: 'scoring',
+    title: 'Điểm & xếp hạng',
+    description:
+      'Điểm uy tín người đăng, điểm chất lượng tin, xếp hạng hiển thị và gom tin trùng cùng một phòng. Thay đổi có hiệu lực trong ~1 phút.',
+    fields: [
+      {
+        key: 'scoring_enable_user_reputation',
+        type: 'bool',
+        defaultValue: true,
+        label: 'Tính điểm uy tín người đăng',
+        hint: 'Tắt: không cộng / trừ điểm, điểm hiển thị dùng điểm khởi tạo cho mọi người.',
+      },
+      {
+        key: 'scoring_enable_listing_quality',
+        type: 'bool',
+        defaultValue: true,
+        label: 'Chấm điểm chất lượng tin',
+        hint: 'Tin được chấm lại trong vòng 1 phút sau khi sửa.',
+      },
+      {
+        key: 'scoring_enable_ranking',
+        type: 'bool',
+        defaultValue: false,
+        label: 'Xếp tin công khai theo điểm hiển thị',
+        hint: 'Áp dụng khi người xem không chọn kiểu sắp xếp. Bật sau khi đã xem điểm các tin có hợp lý.',
+      },
+      {
+        key: 'scoring_enable_duplicate_grouping',
+        type: 'bool',
+        defaultValue: false,
+        label: 'Gom tin trùng cùng một phòng',
+        hint: 'Tự gom tin của người đăng khác nhau cùng vị trí, loại phòng, diện tích và giá gần nhau; chỉ hiện tin đại diện.',
+      },
+      {
+        key: 'scoring_enable_time_decay',
+        type: 'bool',
+        defaultValue: true,
+        label: 'Giảm điểm uy tín khi không hoạt động',
+      },
+      {
+        key: 'scoring_grouping_mode',
+        type: 'string',
+        defaultValue: 'WEIGHTED_ROTATION',
+        label: 'Cách chọn tin đại diện',
+        hint: 'MASTER_ONLY: luôn tin điểm cao nhất · WEIGHTED_ROTATION: luân phiên top 3 theo tỉ lệ. Tin chủ nhà luôn được ưu tiên.',
+        placeholder: 'WEIGHTED_ROTATION',
+      },
+      {
+        key: 'scoring_rotation_weights',
+        type: 'string',
+        defaultValue: '0.60,0.25,0.15',
+        label: 'Tỉ lệ luân phiên top 3',
+        placeholder: '0.60,0.25,0.15',
+      },
+      {
+        key: 'scoring_listing_weight',
+        type: 'decimal',
+        defaultValue: 0.6,
+        label: 'Trọng số điểm tin (W_listing)',
+        hint: 'W_listing + W_user phải bằng 1.',
+        min: 0,
+        max: 1,
+        step: 0.05,
+      },
+      {
+        key: 'scoring_user_weight',
+        type: 'decimal',
+        defaultValue: 0.4,
+        label: 'Trọng số điểm uy tín (W_user)',
+        min: 0,
+        max: 1,
+        step: 0.05,
+      },
+      {
+        key: 'scoring_initial_user_score',
+        type: 'decimal',
+        defaultValue: 50,
+        label: 'Điểm uy tín khởi tạo',
+        min: 0,
+        max: 100,
+        step: 1,
+      },
+      {
+        key: 'scoring_high_quality_threshold',
+        type: 'int',
+        defaultValue: 85,
+        label: 'Điểm tin tối thiểu để thưởng uy tín',
+        hint: 'Hệ thống chưa thu thập GPS / ngày chụp ảnh nên tin hiện tối đa ~80 điểm — hạ mốc này nếu muốn thưởng ngay.',
+        min: 0,
+        max: 100,
+      },
+      {
+        key: 'scoring_elasticity_threshold',
+        type: 'int',
+        defaultValue: 85,
+        label: 'Ngưỡng co giãn điểm uy tín',
+        hint: 'Từ mức này trở lên, điểm cộng bị nhân hệ số co giãn (khó tăng hơn).',
+        min: 0,
+        max: 100,
+      },
+      {
+        key: 'scoring_elasticity_factor',
+        type: 'decimal',
+        defaultValue: 0.3,
+        label: 'Hệ số co giãn',
+        min: 0,
+        max: 1,
+        step: 0.05,
+      },
+      {
+        key: 'scoring_decay_inactive_days',
+        type: 'int',
+        defaultValue: 14,
+        label: 'Số ngày không hoạt động trước khi giảm điểm',
+        min: 1,
+        max: 365,
+      },
+      {
+        key: 'scoring_decay_daily_points',
+        type: 'decimal',
+        defaultValue: 0.5,
+        label: 'Điểm trừ mỗi ngày không hoạt động',
+        min: 0,
+        max: 100,
+        step: 0.1,
+      },
+      {
+        key: 'scoring_decay_floor',
+        type: 'decimal',
+        defaultValue: 50,
+        label: 'Mốc sàn khi giảm điểm',
+        min: 0,
+        max: 100,
+        step: 1,
+      },
+      {
+        key: 'scoring_price_band_pct',
+        type: 'int',
+        defaultValue: 40,
+        label: 'Biên độ giá hợp lý (%)',
+        hint: 'Giá / m² trong ±X% so với trung bình cùng phường, cùng loại phòng (180 ngày) thì đạt.',
+        min: 1,
+        max: 500,
+      },
+      {
+        key: 'scoring_dup_max_distance_m',
+        type: 'int',
+        defaultValue: 30,
+        label: 'Khoảng cách tối đa coi là cùng phòng (m)',
+        min: 1,
+        max: 500,
+      },
+      {
+        key: 'scoring_dup_area_tolerance_pct',
+        type: 'int',
+        defaultValue: 10,
+        label: 'Chênh diện tích tối đa (%)',
+        min: 0,
+        max: 100,
+      },
+      {
+        key: 'scoring_dup_price_tolerance_pct',
+        type: 'int',
+        defaultValue: 20,
+        label: 'Chênh giá tối đa (%)',
+        min: 0,
+        max: 100,
+      },
+    ],
+  },
+  {
+    // Khoá & mặc định khớp nestjs-gis-ms apps/common/location-privacy.constant.ts
+    id: 'location_privacy',
+    title: 'Ẩn vị trí tin',
+    description:
+      'Người đăng chọn ẩn số nhà hoặc chỉ hiện tên đường; ghim công khai được rải trên trục đường. Đổi cấu hình → vị trí công khai được tính lại trong vài phút.',
+    fields: [
+      { key: 'privacy_enable', type: 'bool', defaultValue: true, label: 'Cho phép ẩn vị trí', hint: 'Tắt: mọi tin hiển thị đầy đủ địa chỉ và vị trí.' },
+      { key: 'privacy_allow_level_1', type: 'bool', defaultValue: true, label: 'Cho phép mức 1 — ẩn số nhà' },
+      { key: 'privacy_allow_level_2', type: 'bool', defaultValue: true, label: 'Cho phép mức 2 — chỉ hiện tên đường' },
+      { key: 'privacy_level_1_radius_m', type: 'decimal', defaultValue: 50, label: 'Bán kính làm mờ mức 1 (m)', min: 10, max: 2000, step: 5 },
+      { key: 'privacy_level_2_radius_m', type: 'decimal', defaultValue: 200, label: 'Bán kính làm mờ mức 2 (m)', hint: 'Phải ≥ bán kính mức 1.', min: 10, max: 5000, step: 10 },
+      { key: 'privacy_min_pin_distance_m', type: 'decimal', defaultValue: 25, label: 'Khoảng cách tối thiểu giữa 2 ghim (m)', min: 5, max: 500, step: 5 },
+      { key: 'privacy_perpendicular_offset_m', type: 'decimal', defaultValue: 5, label: 'Dịch ghim sang lề khi đường kín chỗ (m)', min: 1, max: 50, step: 1 },
+      {
+        key: 'privacy_force_public_on_verified_report',
+        type: 'bool',
+        defaultValue: true,
+        label: 'Buộc công khai vị trí khi báo cáo sai địa chỉ được xác minh',
       },
     ],
   },

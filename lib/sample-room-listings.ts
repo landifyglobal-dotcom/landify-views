@@ -27,6 +27,14 @@ export type SampleRoomListing = {
   address: string;
   lat: number;
   lng: number;
+  /**
+   * Ẩn vị trí (backend database/040): 0 công khai · 1 ẩn số nhà · 2 chỉ tên đường.
+   * Mức > 0: lat/lng là ghim ước tính trên tuyến đường, vẽ vòng tròn bán kính privacyRadiusM.
+   */
+  privacyLevel?: 0 | 1 | 2;
+  privacyRadiusM?: number;
+  /** Mức ẩn đang chờ tính ghim công khai → không có toạ độ, không vẽ lên bản đồ */
+  locationPending?: boolean;
   amenities: string[];
   deposit: number;
   electricPrice: number;

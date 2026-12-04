@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 
@@ -47,7 +48,7 @@ export async function getNotificationSettingsAction(): Promise<NotificationSetti
   const token = getAccessToken();
   if (!token) return null;
   try {
-    const res = await fetch(SETTINGS_PATH, {
+    const res = await nestFetch(SETTINGS_PATH, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
@@ -65,7 +66,7 @@ export async function updateNotificationSettingsAction(patch: {
   const token = getAccessToken();
   if (!token) return { ok: false, error: 'Vui lòng đăng nhập lại.' };
   try {
-    const res = await fetch(SETTINGS_PATH, {
+    const res = await nestFetch(SETTINGS_PATH, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),

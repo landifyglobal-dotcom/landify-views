@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { NextResponse } from 'next/server';
 
 const DGN_POLYGON_LAYERS_URL =
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   upstream.searchParams.set('idtobando', String(idtobando));
 
   try {
-    const response = await fetch(upstream.toString(), { cache: 'no-store' });
+    const response = await nestFetch(upstream.toString(), { cache: 'no-store' });
     const text = await response.text();
     let parsed: unknown = null;
     try {

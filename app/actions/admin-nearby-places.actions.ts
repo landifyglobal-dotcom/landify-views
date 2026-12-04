@@ -1,4 +1,5 @@
 'use server';
+import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
@@ -165,7 +166,7 @@ function buildImportMultipart(formData: FormData) {
 export async function getAdminPlaceCategories(): Promise<PlaceCategory[]> {
   const headers = getAuthHeaders(false);
   try {
-    const response = await fetch(`${ADMIN_API}/categories`, {
+    const response = await nestFetch(`${ADMIN_API}/categories`, {
       method: 'GET',
       headers: headers ?? undefined,
       cache: 'no-store',
@@ -195,7 +196,7 @@ export async function getAdminNearbyPlaces(params?: {
 
   const headers = getAuthHeaders(false);
   try {
-    const response = await fetch(`${ADMIN_API}?${qs}`, {
+    const response = await nestFetch(`${ADMIN_API}?${qs}`, {
       method: 'GET',
       headers: headers ?? undefined,
       cache: 'no-store',
@@ -231,7 +232,7 @@ export async function createPlaceCategoryAction(
   if (!name) return { error: 'Vui lòng nhập tên loại.', message: null };
 
   try {
-    const response = await fetch(`${ADMIN_API}/categories`, {
+    const response = await nestFetch(`${ADMIN_API}/categories`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ name, icon: icon || undefined }),
@@ -262,7 +263,7 @@ export async function updatePlaceCategoryAction(
   if (!name) return { error: 'Vui lòng nhập tên loại.', message: null };
 
   try {
-    const response = await fetch(`${ADMIN_API}/categories/${id}`, {
+    const response = await nestFetch(`${ADMIN_API}/categories/${id}`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ name, icon: icon || null }),
@@ -286,7 +287,7 @@ export async function deletePlaceCategoryAction(formData: FormData) {
   if (!id) return;
 
   try {
-    const response = await fetch(`${ADMIN_API}/categories/${id}`, {
+    const response = await nestFetch(`${ADMIN_API}/categories/${id}`, {
       method: 'DELETE',
       headers,
       cache: 'no-store',
@@ -318,7 +319,7 @@ export async function createNearbyPlaceAction(
   }
 
   try {
-    const response = await fetch(ADMIN_API, {
+    const response = await nestFetch(ADMIN_API, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -348,7 +349,7 @@ export async function deleteNearbyPlaceAction(formData: FormData) {
   if (!id) return;
 
   try {
-    const response = await fetch(`${ADMIN_API}/${encodeURIComponent(id)}`, {
+    const response = await nestFetch(`${ADMIN_API}/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers,
       cache: 'no-store',
@@ -375,7 +376,7 @@ export async function previewOsmGeojsonImportAction(
   }
 
   try {
-    const response = await fetch(`${ADMIN_API}/import/geojson/preview`, {
+    const response = await nestFetch(`${ADMIN_API}/import/geojson/preview`, {
       method: 'POST',
       headers,
       body: prepared.body,
@@ -422,7 +423,7 @@ export async function importOsmGeojsonAction(
   }
 
   try {
-    const response = await fetch(`${ADMIN_API}/import/geojson`, {
+    const response = await nestFetch(`${ADMIN_API}/import/geojson`, {
       method: 'POST',
       headers,
       body: prepared.body,

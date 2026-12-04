@@ -12,9 +12,8 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
  *
  * URL trả về là URL công khai: `${R2_PUBLIC_URL}/{key}` (custom domain hoặc r2.dev của bucket).
  *
- * Chưa cấu hình R2 (thiếu biến môi trường):
- *   - dev  → ghi tạm vào public/uploads/{key}, URL `/uploads/{key}` để vẫn chạy được trên máy.
- *   - production → báo lỗi, không ghi đĩa (tránh mất file khi deploy lại).
+ * QUY ĐỊNH: toàn bộ ảnh & video tin đăng (tindang/) LUÔN lên R2 — kể cả máy dev. Thiếu cấu hình → báo lỗi,
+ * không ghi đĩa. Các thư mục khác khi dev chưa có R2 mới ghi tạm public/uploads/{key}; production luôn báo lỗi.
  */
 
 export const R2_ROOTS = {
@@ -24,6 +23,12 @@ export const R2_ROOTS = {
   DATA_SERVICE: 'data_service',
 } as const;
 export type R2Root = (typeof R2_ROOTS)[keyof typeof R2_ROOTS];
+
+/** Thư mục bắt buộc R2 ở mọi môi trường (không có đường lưu đĩa dự phòng) */
+const R2_ONLY_ROOTS: ReadonlySet<R2Root> = new Set<R2Root>([R2_ROOTS.TIN_DANG]);
+
+const R2_MISSING_CONFIG =
+  'Chưa cấu hình lưu trữ R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_URL).';
 
 const CONTENT_TYPE_BY_EXT: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -89,15 +94,27 @@ export function isR2Enabled(): boolean {
 }
 
 /**
- * URL có phải file do hệ thống lưu (R2 hoặc /uploads khi dev) dưới thư mục `root` không —
- * vd. chỉ nhận video tin đăng đã tải lên qua Landify, không nhận link video ngoài.
+ * URL có phải file do hệ thống lưu dưới thư mục `root` không — vd. chỉ nhận ảnh / video tin đăng đã tải lên
+ * qua Landify, không nhận link ngoài. tindang/ chỉ nhận URL R2; thư mục khác nhận thêm /uploads khi dev.
  */
 export function isStoredMediaUrl(url: string, root: R2Root): boolean {
   const u = url.trim();
   if (!u || u.includes('..')) return false;
   const publicUrl = (process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
   if (publicUrl && u.startsWith(`${publicUrl}/${root}/`)) return true;
+  if (R2_ONLY_ROOTS.has(root)) return false;
   return u.startsWith(`/uploads/${root}/`);
+}
+
+/**
+ * Key trong bucket của URL R2 do hệ thống lưu (vd `tindang/12/media/a.webp`); null nếu không phải URL R2 dưới `root`.
+ * API Nest không nhận URL ảnh / video — gửi key này thay thế.
+ */
+export function storedMediaKey(url: string, root: R2Root): string | null {
+  const u = String(url || '').trim();
+  const publicUrl = (process.env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (!publicUrl || u.includes('..') || !u.startsWith(`${publicUrl}/${root}/`)) return null;
+  return u.slice(publicUrl.length + 1);
 }
 
 /** Chuẩn hoá key: chỉ cho ký tự an toàn, không có '..' hay '/' đầu. */
@@ -144,13 +161,11 @@ export async function putMedia(
     return { url: `${r2.config.publicUrl}/${key}`, key };
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error(
-      'Chưa cấu hình lưu trữ R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_URL).',
-    );
+  if (process.env.NODE_ENV === 'production' || R2_ONLY_ROOTS.has(root)) {
+    throw new Error(R2_MISSING_CONFIG);
   }
 
-  // Dev chưa có R2: ghi tạm public/uploads/{key}
+  // Dev chưa có R2 (thư mục không bắt buộc R2): ghi tạm public/uploads/{key}
   const absPath = path.join(process.cwd(), 'public', 'uploads', ...key.split('/'));
   await fs.mkdir(path.dirname(absPath), { recursive: true });
   await fs.writeFile(absPath, body);

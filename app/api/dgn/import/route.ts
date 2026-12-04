@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.formData();
-    const response = await fetch(DGN_IMPORT_URL, {
+    const response = await nestFetch(DGN_IMPORT_URL, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,

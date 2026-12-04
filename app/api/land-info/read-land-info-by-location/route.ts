@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { NextResponse } from 'next/server';
 
 const PRIMARY_UPSTREAM_URL =
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   let primaryStatus = 500;
   let primaryPayload: unknown = { message: 'Primary upstream not available' };
   try {
-    const primaryResponse = await fetch(PRIMARY_UPSTREAM_URL, {
+    const primaryResponse = await nestFetch(PRIMARY_UPSTREAM_URL, {
       method: 'POST',
       headers: forwardHeaders,
       body: JSON.stringify({
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
   if (hasLatLng) {
     try {
       const fallbackUrl = new URL('/api/controller-gis/read-land-info-by-location', request.url);
-      const fallbackResponse = await fetch(fallbackUrl.toString(), {
+      const fallbackResponse = await nestFetch(fallbackUrl.toString(), {
         method: 'POST',
         headers: forwardHeaders,
         body: JSON.stringify({

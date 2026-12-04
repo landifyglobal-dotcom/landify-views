@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import {
   buildAdminUsersApiQuery,
@@ -98,7 +99,7 @@ export async function fetchAdminUsersList(
   }
 
   const qs = buildAdminUsersApiQuery(query);
-  const response = await fetch(`${API_BASE_URL}/account/admin/users?${qs}`, {
+  const response = await nestFetch(`${API_BASE_URL}/account/admin/users?${qs}`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',

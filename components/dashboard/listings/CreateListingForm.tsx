@@ -50,6 +50,9 @@ import {
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { RentalTermsFields } from '@/components/dashboard/listings/RentalTermsFields';
+import { ListingQualityMeter } from '@/components/dashboard/listings/ListingQualityMeter';
+import { ListingPrivacyField } from '@/components/dashboard/listings/ListingPrivacyField';
+import { PolicyModalLink } from '@/components/policy/PolicyModalLink';
 
 const INITIAL: UserListingFormState = { error: null, message: null, listingId: null };
 
@@ -272,6 +275,8 @@ export function CreateListingForm({
   const zonesStepRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(1);
   const [previewImages, setPreviewImages] = useState<string[]>([]);
+  /** Thanh điểm chất lượng: video đã tải xong (ảnh đếm qua previewImages) */
+  const [hasVideo, setHasVideo] = useState<boolean>(Boolean(initialListing?.videoUrl));
   const [previewMeta, setPreviewMeta] = useState({
     title: '',
     price: 0,
@@ -650,6 +655,17 @@ export function CreateListingForm({
         <StepIndicator step={step} order={order} onSelect={goToStep} allowJump={isEdit} />
       </div>
 
+      {/* Chấm điểm nháp theo nội dung đang nhập — gợi ý người đăng bổ sung cho tin đầy đủ hơn */}
+      <ListingQualityMeter
+        formRef={formRef}
+        imageCount={previewImages.length}
+        hasVideo={hasVideo}
+        listingId={draftId}
+        currentStep={step}
+        canJumpTo={(target) => isEdit || order.indexOf(target) <= stepIndex}
+        onJump={goToStep}
+      />
+
       <div ref={step1Ref} className={step === 1 ? 'space-y-3' : 'hidden'}>
         {multiZone ? <input type="hidden" name="isMultiZone" value="1" /> : null}
         <fieldset className={formCardCls}>
@@ -909,6 +925,14 @@ export function CreateListingForm({
         <div className={formCardCls}>
           <ListingLocationFields active={step === 2} compact initial={locationInitial} />
         </div>
+        {/* Ẩn số nhà / chỉ hiện tên đường — xem trước địa chỉ & ghim công khai */}
+        <div className={formCardCls}>
+          <ListingPrivacyField
+            formRef={formRef}
+            initialLevel={initialListing?.requestedPrivacyLevel ?? initialListing?.privacyLevel ?? 0}
+            listingId={draftId}
+          />
+        </div>
       </div>
 
       <div ref={step3Ref} className={step === 3 ? 'space-y-3' : 'hidden'}>
@@ -940,6 +964,7 @@ export function CreateListingForm({
               initialReviews={initialListing?.reviewLinks || []}
               initialVideoUrl={initialListing?.videoUrl}
               onPreviewChange={setPreviewImages}
+              onVideoChange={setHasVideo}
             />
           </div>
         </fieldset>
@@ -1012,6 +1037,13 @@ export function CreateListingForm({
         showKey={errorToastKey}
       />
       <ToastNotification message={state.message} tone="success" title="Tin đăng" />
+
+      {step === 3 ? (
+        <p className="text-[12px] leading-5 text-slate-500">
+          Bằng việc nhấn <strong className="font-semibold text-slate-700">{isEdit ? 'Cập nhật tin' : 'Gửi tin'}</strong>,
+          bạn xác nhận đã đọc và đồng ý tuân thủ <PolicyModalLink /> của nền tảng.
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
         <div>

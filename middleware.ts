@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
+// Edge runtime: ký request tới Nest (không dùng data cache — middleware tự cache trong RAM)
+import { signedFetch } from '@/lib/server/nest-signature';
 import { buildAmenityFilterGroups, normalizeAmenityCatalog } from '@/lib/amenity-catalog';
 import { parseMapSeo } from '@/lib/map-seo';
 import { brokerCodeFromSlug, brokerProfilePath } from '@/lib/broker-profile';
@@ -37,7 +39,7 @@ async function resourceExists(apiPath: string): Promise<boolean> {
   const hit = existsCache.get(apiPath);
   if (hit && Date.now() - hit.at < EXISTS_TTL_MS) return hit.ok;
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}${apiPath}`, { cache: 'no-store' });
+    const res = await signedFetch(`${getNestApiBaseUrl()}${apiPath}`, { cache: 'no-store' });
     if (res.status >= 500) return true; // API lỗi → để trang tự xử lý, không báo 404 nhầm
     const ok = res.ok;
     if (existsCache.size > 500) existsCache.clear();
@@ -48,6 +50,19 @@ async function resourceExists(apiPath: string): Promise<boolean> {
   }
 }
 
+/** Slug danh mục tin tức, cache 60s trong RAM (thay cho next.revalidate — header ký đổi mỗi request) */
+let categorySlugsCache: { slugs: Set<string>; at: number } | null = null;
+
+async function articleCategorySlugs(): Promise<Set<string> | null> {
+  if (categorySlugsCache && Date.now() - categorySlugsCache.at < EXISTS_TTL_MS) return categorySlugsCache.slugs;
+  const res = await signedFetch(`${getNestApiBaseUrl()}/articles/categories`, { cache: 'no-store' });
+  if (!res.ok) return null;
+  const rows = (await res.json()) as Array<{ slug?: string }>;
+  const slugs = new Set(rows.map((r) => r.slug).filter((v): v is string => typeof v === 'string'));
+  categorySlugsCache = { slugs, at: Date.now() };
+  return slugs;
+}
+
 async function checkNewsRoute(request: NextRequest): Promise<NextResponse | null> {
   const parts = request.nextUrl.pathname.split('/').filter(Boolean); // ['tin-tuc', ...]
   if (parts[0] !== 'tin-tuc' || parts.length < 2) return null;
@@ -56,13 +71,9 @@ async function checkNewsRoute(request: NextRequest): Promise<NextResponse | null
     exists = await resourceExists(`/articles/${encodeURIComponent(decodeURIComponent(parts[1]))}`);
   } else if (parts.length === 3 && parts[1] === 'danh-muc') {
     const slug = decodeURIComponent(parts[2]);
-    const key = '/articles/categories';
     try {
-      const res = await fetch(`${getNestApiBaseUrl()}${key}`, { next: { revalidate: 60 } });
-      if (res.ok) {
-        const rows = (await res.json()) as Array<{ slug?: string }>;
-        exists = rows.some((r) => r.slug === slug);
-      }
+      const slugs = await articleCategorySlugs();
+      exists = slugs ? slugs.has(slug) : true;
     } catch {
       exists = true;
     }
@@ -76,7 +87,7 @@ let amenityLabelsCache: { labels: string[]; at: number } | null = null;
 async function amenityLabels(): Promise<string[]> {
   if (amenityLabelsCache && Date.now() - amenityLabelsCache.at < EXISTS_TTL_MS) return amenityLabelsCache.labels;
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}/amenity-catalog`, { cache: 'no-store' });
+    const res = await signedFetch(`${getNestApiBaseUrl()}/amenity-catalog`, { cache: 'no-store' });
     const catalog = normalizeAmenityCatalog(res.ok ? await res.json() : null);
     const labels = buildAmenityFilterGroups(catalog).flatMap((g) => g.items);
     amenityLabelsCache = { labels, at: Date.now() };
@@ -129,7 +140,7 @@ async function publicBrokerName(code: string): Promise<string | null | undefined
   const hit = brokerNameCache.get(code);
   if (hit && Date.now() - hit.at < EXISTS_TTL_MS) return hit.name;
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}/personal-profile/public/${encodeURIComponent(code)}`, {
+    const res = await signedFetch(`${getNestApiBaseUrl()}/personal-profile/public/${encodeURIComponent(code)}`, {
       cache: 'no-store',
     });
     if (res.status >= 500) return undefined; // API lỗi → để trang tự xử lý

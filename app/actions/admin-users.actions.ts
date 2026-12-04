@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { revalidatePath } from 'next/cache';
@@ -41,7 +42,7 @@ export async function updateAdminUserRoleAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/account/admin/users/${accountId}/role`, {
+    const response = await nestFetch(`${API_BASE_URL}/account/admin/users/${accountId}/role`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -102,7 +103,7 @@ export async function setListingAutoApproveAction(
   }
 
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${API_BASE_URL}/account/admin/users/${accountId}/listing-auto-approve`,
       {
         method: 'PATCH',
@@ -163,7 +164,7 @@ export async function banAdminUserAction(
   const reason = String(formData.get('reason') ?? '').trim();
 
   try {
-    const banRes = await fetch(`${API_BASE_URL}/account/admin/users/${accountId}/ban`, {
+    const banRes = await nestFetch(`${API_BASE_URL}/account/admin/users/${accountId}/ban`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -194,7 +195,7 @@ export async function banAdminUserAction(
 
     let hiddenListings = 0;
     if (!unblock && hideListings) {
-      const hideRes = await fetch(
+      const hideRes = await nestFetch(
         `${API_BASE_URL}/admin/listings/by-user/${accountId}/hide`,
         {
           method: 'POST',
@@ -262,7 +263,7 @@ export async function rotateAdminUserApiKeysAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/account/admin/users/${accountId}/api-keys/rotate`, {
+    const response = await nestFetch(`${API_BASE_URL}/account/admin/users/${accountId}/api-keys/rotate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -321,7 +322,7 @@ export async function getAdminUserDetailAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/account/admin/users/${accountId}`, {
+    const response = await nestFetch(`${API_BASE_URL}/account/admin/users/${accountId}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -395,7 +396,7 @@ export async function searchAdminAccountsAction(
   if (q) qs.set('keyword', q);
 
   try {
-    const response = await fetch(`${API_BASE_URL}/account/admin/users?${qs.toString()}`, {
+    const response = await nestFetch(`${API_BASE_URL}/account/admin/users?${qs.toString()}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

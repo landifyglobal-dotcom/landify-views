@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { revalidatePath } from 'next/cache';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
@@ -86,7 +87,7 @@ async function call(
   const token = getAccessToken();
   if (!token) return { ok: false, status: 401, code: 'UNKNOWN', error: 'Vui lòng đăng nhập lại.' };
   try {
-    const response = await fetch(`${API}${path}`, {
+    const response = await nestFetch(`${API}${path}`, {
       method: init.method,
       headers: {
         Authorization: `Bearer ${token}`,

@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -18,7 +19,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
   }
 
   const url = `${getNestApiBaseUrl()}/controller-gis/upload-data/item-file-uploads/${encodeURIComponent(id)}`;
-  const response = await fetch(url, {
+  const response = await nestFetch(url, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

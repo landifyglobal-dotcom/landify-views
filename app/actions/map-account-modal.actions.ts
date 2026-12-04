@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import type { ComponentProps } from 'react';
 import { getMyProfile } from '@/app/actions/profile.actions';
 import { getMyPersonalProfileAction } from '@/app/actions/personal-profile.actions';
@@ -194,7 +195,7 @@ async function patchNotification(path: string): Promise<{ error: string | null }
   const token = getAccessToken();
   if (!token) return { error: 'Vui lòng đăng nhập lại.' };
   try {
-    const response = await fetch(`${getNestApiBaseUrl()}${path}`, {
+    const response = await nestFetch(`${getNestApiBaseUrl()}${path}`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       cache: 'no-store',

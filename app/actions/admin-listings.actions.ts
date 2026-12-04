@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import {
@@ -188,7 +189,7 @@ async function apiJson<T>(
     return { ok: false, error: 'Vui lòng đăng nhập lại.', status: 401 };
   }
 
-  const response = await fetch(`${API}${path}`, {
+  const response = await nestFetch(`${API}${path}`, {
     ...init,
     headers: {
       ...headers,
@@ -294,7 +295,7 @@ async function enrichReportAccountStatus(
   const statusEntries = await Promise.all(
     accountIds.map(async (id) => {
       try {
-        const res = await fetch(`${nestBase}/account/admin/users/${id}`, {
+        const res = await nestFetch(`${nestBase}/account/admin/users/${id}`, {
           headers,
           cache: 'no-store',
         });
@@ -437,7 +438,7 @@ export async function getAdminListingTodayStatsAction(
   if (source) qs.set('source', source);
   const url = qs.toString() ? `${API}/stats/today?${qs}` : `${API}/stats/today`;
 
-  const response = await fetch(url, {
+  const response = await nestFetch(url, {
     headers,
     cache: 'no-store',
   });
@@ -538,7 +539,7 @@ export async function getAdminListingEngagementStatsAction(
   }
 
   const qs = new URLSearchParams({ days: String(Math.min(365, Math.max(1, days))) });
-  const response = await fetch(`${API}/stats/engagement?${qs.toString()}`, {
+  const response = await nestFetch(`${API}/stats/engagement?${qs.toString()}`, {
     headers,
     cache: 'no-store',
   });
@@ -597,7 +598,7 @@ export async function getAdminListingPostersAction(): Promise<{
     return { items: [], error: 'Vui lòng đăng nhập lại.' };
   }
 
-  const response = await fetch(`${getNestApiBaseUrl()}/admin/listing-users`, {
+  const response = await nestFetch(`${getNestApiBaseUrl()}/admin/listing-users`, {
     headers,
     cache: 'no-store',
   });
@@ -639,7 +640,7 @@ export async function getAdminListingPostersAction(): Promise<{
     baseItems.map(async (row) => {
       if (!row.userId) return row;
       try {
-        const detailRes = await fetch(`${nestBase}/account/admin/users/${row.userId}`, {
+        const detailRes = await nestFetch(`${nestBase}/account/admin/users/${row.userId}`, {
           headers,
           cache: 'no-store',
         });

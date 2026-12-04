@@ -1,4 +1,5 @@
 'use server';
+import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import {
@@ -11,7 +12,7 @@ export type { PublicSiteContact };
 
 export async function getPublicSiteContact(): Promise<PublicSiteContact> {
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${getNestApiBaseUrl()}/account/public/settings`,
       { method: 'GET', cache: 'no-store' },
     );

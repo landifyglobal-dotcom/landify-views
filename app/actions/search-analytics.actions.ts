@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 
@@ -62,7 +63,7 @@ export async function logSearchEventAction(
   const token = getAccessToken();
 
   try {
-    const response = await fetch(`${API}/analytics/search-events`, {
+    const response = await nestFetch(`${API}/analytics/search-events`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -140,7 +141,7 @@ export async function getSuggestedListingsAction(params: {
   if (favoriteIds.length) qs.set('favoriteIds', favoriteIds.join(','));
 
   try {
-    const response = await fetch(`${API}/listings/suggested?${qs}`, {
+    const response = await nestFetch(`${API}/listings/suggested?${qs}`, {
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },

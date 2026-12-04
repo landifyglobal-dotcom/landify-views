@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { redirect } from 'next/navigation';
@@ -30,7 +31,7 @@ export async function nestJson<T>(
   const { forbiddenMessage, ...requestInit } = init ?? {};
   let response: Response;
   try {
-    response = await fetch(`${getNestApiBaseUrl()}${path}`, {
+    response = await nestFetch(`${getNestApiBaseUrl()}${path}`, {
       ...requestInit,
       headers: {
         Authorization: `Bearer ${token}`,

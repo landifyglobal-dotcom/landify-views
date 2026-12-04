@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { redirect } from 'next/navigation';
@@ -32,7 +33,7 @@ async function shouldForceRelogin(response: Response) {
 }
 
 async function authedGet(path: string, token: string) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await nestFetch(`${API_BASE_URL}${path}`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',

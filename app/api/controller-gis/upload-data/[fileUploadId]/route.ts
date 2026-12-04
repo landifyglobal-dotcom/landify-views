@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -23,7 +24,7 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
   }
 
   try {
-    const response = await fetch(upstreamDeleteUrl(id), {
+    const response = await nestFetch(upstreamDeleteUrl(id), {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,

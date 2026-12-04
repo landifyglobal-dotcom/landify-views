@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import path from 'path';
 import { randomBytes } from 'crypto';
 import { putMedia, R2_ROOTS } from '@/lib/server/r2-storage';
@@ -43,7 +44,7 @@ async function api<T = unknown>(
   }
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   try {
-    const response = await fetch(`${API}${pathname}`, {
+    const response = await nestFetch(`${API}${pathname}`, {
       method: init.method || 'GET',
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

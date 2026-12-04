@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { NextResponse } from 'next/server';
 
 const DGN_LAYERS_NOTES_URL =
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
   if (pageSize) upstream.searchParams.set('page_size', pageSize);
 
   try {
-    const response = await fetch(upstream.toString(), { cache: 'no-store' });
+    const response = await nestFetch(upstream.toString(), { cache: 'no-store' });
     const text = await response.text();
     let parsed: unknown = null;
     try {

@@ -1,4 +1,5 @@
 'use server';
+import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import type { MapNearbyPlace } from '@/lib/map-nearby-places';
@@ -65,7 +66,7 @@ export async function getPublicNearbyPlacesForMap(opts?: {
       page: '1',
       limit: String(pageSize),
     });
-    const firstRes = await fetch(`${API}?${firstQs}`, { cache: 'no-store' });
+    const firstRes = await nestFetch(`${API}?${firstQs}`, { cache: 'no-store' });
     if (!firstRes.ok) return [];
 
     const first = (await firstRes.json()) as NestNearbyPlacesPage;
@@ -84,7 +85,7 @@ export async function getPublicNearbyPlacesForMap(opts?: {
           page: String(page),
           limit: String(pageSize),
         });
-        const res = await fetch(`${API}?${qs}`, { cache: 'no-store' });
+        const res = await nestFetch(`${API}?${qs}`, { cache: 'no-store' });
         if (!res.ok) return [] as MapNearbyPlace[];
         const data = (await res.json()) as NestNearbyPlacesPage;
         return (data.items || [])
@@ -130,7 +131,7 @@ export async function getNearbyPlacesAroundAction(opts: {
   });
 
   try {
-    const response = await fetch(`${API}/around?${qs}`, { cache: 'no-store' });
+    const response = await nestFetch(`${API}/around?${qs}`, { cache: 'no-store' });
     if (!response.ok) return [];
     const data = (await response.json()) as {
       items?: Array<{

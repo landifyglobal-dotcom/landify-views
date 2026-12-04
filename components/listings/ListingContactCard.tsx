@@ -13,7 +13,8 @@ import {
   maskContactPhone,
 } from '@/lib/contact-phone';
 import { buildPosterPublicPath } from '@/lib/poster-public-path';
-import { revealListingContactAction } from '@/app/actions/listing-contact.actions';
+import { revealListingContact } from '@/lib/listing-contact.client';
+import { ensureSecureSession } from '@/lib/security/secure-fetch';
 import { TurnstileWidget, type TurnstileHandle } from '@/components/security/TurnstileWidget';
 import { TURNSTILE_ACTION_CONTACT_SELLER, TURNSTILE_SITE_KEY } from '@/lib/turnstile';
 import { POSTER_TYPE_LABEL, type SampleRoomListing } from '@/lib/sample-room-listings';
@@ -125,7 +126,7 @@ export function ListingContactCard({
     const target = verifying;
     setRevealError(null);
     startReveal(async () => {
-      const res = await revealListingContactAction(String(listing.id), token);
+      const res = await revealListingContact(String(listing.id), token);
       if (!res.ok) {
         setRevealError(res.error);
         if (res.needLogin) setVerifying(null);
@@ -149,6 +150,8 @@ export function ListingContactCard({
     }
     setRevealError(null);
     setVerifying(target);
+    // Bắt tay kênh mã hoá song song lúc người dùng làm Turnstile → lúc gọi API không phải chờ
+    void ensureSecureSession().catch(() => undefined);
   };
 
   const posterHref = useMemo(

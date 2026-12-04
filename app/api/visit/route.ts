@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
 
   const ip = clientIp(req);
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}/analytics/visit`, {
+    const res = await nestFetch(`${getNestApiBaseUrl()}/analytics/visit`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

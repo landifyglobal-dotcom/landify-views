@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import type {
   AdminSupportContact,
   NearbySupportContact,
@@ -18,7 +19,7 @@ const ADMIN_PATH = '/admin/support-contacts';
 
 async function publicGet<T>(path: string, revalidate = 60): Promise<T | null> {
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}${path}`, {
+    const res = await nestFetch(`${getNestApiBaseUrl()}${path}`, {
       next: { revalidate },
     });
     return res.ok ? ((await res.json()) as T) : null;
@@ -191,7 +192,7 @@ export async function getSupportContactsPageAction(q: SupportContactsPageQuery):
     sp.set('lng', lng.toFixed(5));
   }
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}/support-contacts/page?${sp.toString()}`, { cache: 'no-store' });
+    const res = await nestFetch(`${getNestApiBaseUrl()}/support-contacts/page?${sp.toString()}`, { cache: 'no-store' });
     if (!res.ok) return { ...empty, error: 'Không tải được danh sách đơn vị.' };
     const data = (await res.json()) as Omit<SupportContactsPage, 'error'>;
     return {
@@ -225,7 +226,7 @@ export async function getNearestSupportContactsAction(q: {
   const types = q.types.filter((t) => /^[a-z0-9_]{2,40}$/.test(t));
   if (types.length) sp.set('types', types.join(','));
   try {
-    const res = await fetch(`${getNestApiBaseUrl()}/support-contacts/nearest?${sp.toString()}`, { cache: 'no-store' });
+    const res = await nestFetch(`${getNestApiBaseUrl()}/support-contacts/nearest?${sp.toString()}`, { cache: 'no-store' });
     if (!res.ok) return { items: [], cityWide: [], error: 'Không tải được danh sách đơn vị gần bạn.' };
     const data = (await res.json()) as { items: NearbySupportContact[]; cityWide: PublicSupportContact[] };
     return { items: data.items ?? [], cityWide: data.cityWide ?? [], error: null };

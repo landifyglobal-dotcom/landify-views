@@ -66,6 +66,11 @@ export type NestListing = {
   roadNameId?: number | string | null;
   latitude?: string | number | null;
   longitude?: string | number | null;
+  /** Ẩn vị trí: gateway đã thay latitude / longitude / address bằng lớp công khai khi mức > 0 */
+  privacyLevel?: number | null;
+  privacyRadiusM?: number | null;
+  /** Mức người đăng chọn (chỉ có trong dữ liệu của chủ tin) */
+  requestedPrivacyLevel?: number | null;
   contactName?: string | null;
   contactPhone?: string | null;
   contactZalo?: string | null;
@@ -167,7 +172,11 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
     const url = String(img.imageUrl || '').trim();
     if (!url || seenImageUrls.has(url)) continue;
     seenImageUrls.add(url);
-    imageItems.push({ url, priority: imageItems.length });
+    imageItems.push({
+      url,
+      priority: imageItems.length,
+      ...(img.id != null ? { id: String(img.id) } : {}),
+    });
   }
   const images = imageItems.map((item) => item.url);
 
@@ -256,6 +265,7 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
     address,
     lat: asNumber(row.latitude, CAN_THO_MAP_CENTER.lat),
     lng: asNumber(row.longitude, CAN_THO_MAP_CENTER.lng),
+    ...privacyFields(row),
     amenities,
     isNewlyBuilt: Boolean(extra.isNewlyBuilt) || undefined,
     locationMismatch: Boolean(extra.locationMismatch) || undefined,
@@ -327,6 +337,21 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
   return listing;
 }
 
+function privacyFields(row: NestListing): Pick<UserListing, 'privacyLevel' | 'privacyRadiusM' | 'locationPending' | 'requestedPrivacyLevel'> {
+  const level = Number(row.privacyLevel);
+  const privacyLevel = (level === 1 || level === 2 ? level : 0) as 0 | 1 | 2;
+  const requested = Number(row.requestedPrivacyLevel);
+  return {
+    privacyLevel,
+    privacyRadiusM: privacyLevel > 0 ? Number(row.privacyRadiusM) || 0 : 0,
+    // Tin ẩn vị trí chưa tính xong ghim công khai → không có toạ độ (không dùng tâm thành phố)
+    locationPending: privacyLevel > 0 && (row.latitude == null || row.latitude === ''),
+    ...(row.requestedPrivacyLevel != null
+      ? { requestedPrivacyLevel: (requested === 1 || requested === 2 ? requested : 0) as 0 | 1 | 2 }
+      : {}),
+  };
+}
+
 export function mapNestListingToSample(row: NestListing): SampleRoomListing {
   const mapped = mapNestListingToUserListing(row);
   const {
@@ -339,6 +364,7 @@ export function mapNestListingToSample(row: NestListing): SampleRoomListing {
     mapPriority: _mp,
     street: _st,
     houseNumber: _hn,
+    requestedPrivacyLevel: _rpl,
     locationMismatch: _lm,
     locationMismatchDetail: _lmd,
     listingSource: _ls,

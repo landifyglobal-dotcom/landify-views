@@ -1,9 +1,10 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { NextResponse } from 'next/server';
 
 async function proxyInfoAll(lat: string, lng: string) {
   const query = new URLSearchParams({ lat, lng });
-  const response = await fetch(`${getNestApiBaseUrl()}/location-data/info-all?${query.toString()}`, {
+  const response = await nestFetch(`${getNestApiBaseUrl()}/location-data/info-all?${query.toString()}`, {
     cache: 'no-store',
   });
   const payload = await response.json().catch(() => null);

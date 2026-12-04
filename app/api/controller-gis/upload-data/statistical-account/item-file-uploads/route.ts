@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     }
     upstream.search = incoming.searchParams.toString();
 
-    const response = await fetch(upstream.toString(), {
+    const response = await nestFetch(upstream.toString(), {
       headers: {
         Authorization: `Bearer ${token}`,
       },

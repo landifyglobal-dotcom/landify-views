@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { revalidatePath } from 'next/cache';
@@ -177,7 +178,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/profile-me`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/profile-me`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -201,7 +202,7 @@ export async function getAccountTypeSwitchFees(): Promise<AccountTypeSwitchFees>
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/account-type-switch-fees`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/account-type-switch-fees`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -284,7 +285,7 @@ export async function updateProfileAction(
     if (idNumber) body.idNumber = idNumber;
     else if (clearIdNumber) body.idNumber = '';
 
-    const response = await fetch(`${API_BASE_URL}/auth/profile-me`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/profile-me`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify(body),
@@ -332,7 +333,7 @@ export async function updateMyAddressAction(input: {
   if (bio !== undefined && bio.length > 500) return { error: 'Giới thiệu tối đa 500 ký tự.' };
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/profile-me`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/profile-me`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ provinceId, wardId, addressDetail, ...(bio !== undefined ? { bio } : {}) }),
@@ -373,7 +374,7 @@ export async function changePasswordAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/change-password`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/change-password`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ currentPassword, newPassword }),
@@ -421,7 +422,7 @@ export async function setInitialPasswordAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/set-password`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/set-password`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ newPassword }),
@@ -461,7 +462,7 @@ export async function switchAccountTypeAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/account-type`, {
+    const response = await nestFetch(`${API_BASE_URL}/auth/account-type`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ accountType }),

@@ -130,9 +130,15 @@ import {
   LISTINGS_CLUSTERS_LAYER_ID,
   LISTINGS_PRICE_LABEL_LAYER_ID,
   LISTINGS_SOURCE_ID,
+  LISTINGS_PRIVACY_SOURCE_ID,
+  LISTINGS_PRIVACY_FILL_LAYER_ID,
+  LISTINGS_PRIVACY_LINE_LAYER_ID,
+  hasMapPosition,
+  privacyCirclesGeoJson,
   LISTINGS_UNCLUSTERED_LAYER_ID,
   listingsToGeoJson,
 } from '@/lib/listings-map-geojson';
+import { PRIVACY_PUBLIC_NOTE } from '@/lib/location-privacy';
 import type { MapNearbyPlace } from '@/lib/map-nearby-places';
 import { ReportListingButton } from '@/components/listings/ReportListingButton';
 import { useSearchAnalyticsLogger } from '@/lib/search-analytics-client';
@@ -1354,6 +1360,8 @@ function pickListingsForHtmlMarkers(
   listings: SampleRoomListing[],
   selectedId: string | null,
 ): SampleRoomListing[] {
+  // Tin ẩn vị trí đang chờ tính ghim công khai: không có toạ độ → không vẽ
+  listings = listings.filter(hasMapPosition);
   if (listings.length <= HTML_MARKER_CAP) return listings;
   const bounds = map.getBounds();
   const inView = bounds
@@ -1369,7 +1377,31 @@ function pickListingsForHtmlMarkers(
   return ordered.slice(0, HTML_MARKER_CAP);
 }
 
+/** Vòng tròn vùng mờ (mức 1 / 2) — thêm trước lớp ghim để nằm dưới ghim; chỉ hiện khi phóng to */
+function ensurePrivacyCircleLayers(map: MapboxMap) {
+  if (map.getSource(LISTINGS_PRIVACY_SOURCE_ID)) return;
+  map.addSource(LISTINGS_PRIVACY_SOURCE_ID, {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: [] },
+  });
+  map.addLayer({
+    id: LISTINGS_PRIVACY_FILL_LAYER_ID,
+    type: 'fill',
+    source: LISTINGS_PRIVACY_SOURCE_ID,
+    minzoom: 13,
+    paint: { 'fill-color': '#14b8a6', 'fill-opacity': 0.16 },
+  });
+  map.addLayer({
+    id: LISTINGS_PRIVACY_LINE_LAYER_ID,
+    type: 'line',
+    source: LISTINGS_PRIVACY_SOURCE_ID,
+    minzoom: 13,
+    paint: { 'line-color': '#ccfbf1', 'line-width': 1.6, 'line-dasharray': [2, 2], 'line-opacity': 0.9 },
+  });
+}
+
 function ensureListingsClusterLayers(map: MapboxMap) {
+  ensurePrivacyCircleLayers(map);
   if (map.getSource(LISTINGS_SOURCE_ID)) return;
 
   map.addSource(LISTINGS_SOURCE_ID, {
@@ -3238,6 +3270,9 @@ export function RoomListingsMap({
     const useClusterMode = layerListings && zoom < CLUSTER_BELOW_ZOOM;
 
     source.setData(listingsToGeoJson(layerListings ? filteredListings : []));
+    (map.getSource(LISTINGS_PRIVACY_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+      privacyCirclesGeoJson(layerListings ? filteredListings : []),
+    );
 
     const setVis = (id: string, visible: boolean) => {
       if (map.getLayer(id)) {
@@ -5215,6 +5250,12 @@ export function RoomListingsMap({
                     </div>
                     <p className="mt-2 text-xl font-bold text-[#115E59]">{formatVnd(selected.price)}/tháng</p>
                     <p className="mt-1 text-sm text-slate-600">{selected.address}</p>
+                    {(selected.privacyLevel ?? 0) > 0 ? (
+                      <p className="mt-1 text-[12px] leading-snug text-slate-500">
+                        {PRIVACY_PUBLIC_NOTE}
+                        {selected.privacyRadiusM ? ` (vùng tròn ~${selected.privacyRadiusM} m)` : ''}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-xs text-slate-500">
                       {selected.area} m²
                       {selected.bedrooms && shouldShowBedrooms(selected)

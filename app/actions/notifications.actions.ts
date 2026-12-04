@@ -1,4 +1,5 @@
 'use server';
+import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
@@ -84,7 +85,7 @@ async function fetchJson<T>(
   const headers = getAuthHeaders();
   if (!headers) return { ok: false, error: 'Vui lòng đăng nhập lại.' };
 
-  const response = await fetch(`${getNestApiBaseUrl()}${path}`, {
+  const response = await nestFetch(`${getNestApiBaseUrl()}${path}`, {
     ...init,
     headers: { ...headers, ...(init?.headers || {}) },
     cache: 'no-store',

@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 
 const API = `${getNestApiBaseUrl()}/account`;
@@ -25,7 +26,7 @@ export async function resolvePosterByKey(key: string): Promise<{
   if (!/^[A-Za-z0-9]{20}$/.test(raw)) return null;
 
   try {
-    const response = await fetch(
+    const response = await nestFetch(
       `${API}/public/by-code/${encodeURIComponent(raw)}`,
       { cache: 'no-store' },
     );

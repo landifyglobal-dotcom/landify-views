@@ -33,6 +33,7 @@ type NavItem = {
 const BASE_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Bảng điều khiển', icon: 'dashboard' },
   { href: '/dashboard/tin-dang', label: 'Tin đăng', icon: 'listing' },
+  { href: '/dashboard/uy-tin', label: 'Điểm uy tín', icon: 'badge' },
   { href: '/dashboard/lich-hen', label: 'Lịch hẹn xem phòng', icon: 'calendar' },
   { href: '/dashboard/bao-cao', label: 'Quản lý báo cáo', icon: 'flag' },
   { href: '/dashboard/notifications', label: 'Thông báo', icon: 'bell' },
@@ -72,6 +73,14 @@ function Icon({ name, className }: { name: string; className?: string }) {
       <svg viewBox="0 0 24 24" fill="none" className={c}>
         <path d="M5 5.5h14v13H5z" stroke="currentColor" strokeWidth="1.8" />
         <path d="M8 9h8M8 12.5h8M8 16h5" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (name === 'badge') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={c}>
+        <path d="M12 3.5l6.5 2.6v5.2c0 4.1-2.8 7.6-6.5 9.2-3.7-1.6-6.5-5.1-6.5-9.2V6.1L12 3.5z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M12 8.6l1.1 2.2 2.4.35-1.75 1.7.41 2.4L12 14.1l-2.16 1.15.41-2.4-1.75-1.7 2.4-.35L12 8.6z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
       </svg>
     );
   }

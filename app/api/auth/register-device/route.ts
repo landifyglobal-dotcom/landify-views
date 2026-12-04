@@ -1,3 +1,4 @@
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Invalid request body' }, { status: 400 });
   }
 
-  const upstream = await fetch(`${API_BASE_URL}/auth/register-device`, {
+  const upstream = await nestFetch(`${API_BASE_URL}/auth/register-device`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

@@ -1,5 +1,6 @@
 'use server';
 
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
 import {
@@ -68,7 +69,7 @@ export async function getAdminSystemSettings(): Promise<SystemSettingsMap> {
   if (!headers) return mergeSystemSettings(null);
 
   try {
-    const response = await fetch(`${API_BASE_URL}/account/admin/settings`, {
+    const response = await nestFetch(`${API_BASE_URL}/account/admin/settings`, {
       method: 'GET',
       headers,
       cache: 'no-store',
@@ -145,7 +146,7 @@ export async function updateAdminSystemSettingsAction(
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/account/admin/settings`, {
+    const response = await nestFetch(`${API_BASE_URL}/account/admin/settings`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify(payload),
