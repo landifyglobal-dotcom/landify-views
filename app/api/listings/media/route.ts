@@ -6,7 +6,8 @@ import { NextResponse } from 'next/server';
 /**
  * Tải 1 file media của tin đăng (ảnh hoặc video) — người đăng đã đăng nhập.
  * Dùng Route Handler thay cho server action: server action Next 14 chặn body > 1MB (ảnh điện thoại, video).
- * POST multipart/form-data { file, kind: 'image' | 'video' } → { url, error }
+ * Next chỉ chuyển tiếp file cho API Nest (lưu tạm → đẩy R2), không ghi R2 trực tiếp.
+ * POST multipart/form-data { file, kind: 'image' | 'video' } → { url, key, error }
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ url: null, error: 'Chưa chọn file.' }, { status: 400 });
   }
 
-  const result = await saveListingMediaFile(file, kind, profile.id);
+  const result = await saveListingMediaFile(file, kind);
   return NextResponse.json(result, { status: result.error ? 400 : 200 });
 }

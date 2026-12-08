@@ -33,6 +33,18 @@ const labelClass = formFieldCls;
 
 type WardOption = { id: string; name: string; fullName: string };
 
+/** Nền bản đồ: đường phố · địa hình (đường đồng mức, bóng đồi) · vệ tinh */
+type Basemap = 'streets' | 'terrain' | 'satellite';
+const BASEMAPS: Array<{ id: Basemap; label: string; style: string }> = [
+  { id: 'streets', label: 'Bản đồ', style: 'mapbox://styles/mapbox/streets-v12' },
+  { id: 'terrain', label: 'Địa hình', style: 'mapbox://styles/mapbox/outdoors-v12' },
+  { id: 'satellite', label: 'Vệ tinh', style: 'mapbox://styles/mapbox/satellite-streets-v12' },
+];
+/** Zoom mặc định khi đã có toạ độ (nhìn rõ nhà / ngõ) */
+const COORDS_ZOOM = 17;
+const MAP_MIN_HEIGHT = 200;
+const MAP_MAX_HEIGHT = 720;
+
 function parseCoordPair(raw: string): { lat: number; lng: number } | null {
   const cleaned = raw.trim().replace(/;/g, ',').replace(/\s+/g, ' ');
   if (!cleaned) return null;
@@ -156,6 +168,7 @@ export function ListingLocationFields({
     wardName?: string;
     street?: string;
     houseNumber?: string;
+    roomCode?: string;
     roadNameId?: string;
     lat?: number;
     lng?: number;
@@ -214,6 +227,24 @@ export function ListingLocationFields({
   const [locationHint, setLocationHint] = useState<string | null>(null);
   const [mismatchDetail, setMismatchDetail] = useState<LocationMismatchDetail | null>(null);
   const [focusTick, setFocusTick] = useState(0);
+  // Lọc danh sách đường theo khung bản đồ đang xem (mặc định bật)
+  const [filterByView, setFilterByView] = useState(true);
+  const [viewBbox, setViewBbox] = useState<[number, number, number, number] | null>(null);
+  const [streetsInView, setStreetsInView] = useState<string[] | null>(null);
+  const [streetsInViewLoading, setStreetsInViewLoading] = useState(false);
+  const viewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [basemap, setBasemap] = useState<Basemap>('satellite');
+  // null = chiều cao mặc định theo CSS; số = người dùng đã kéo
+  const [mapHeight, setMapHeight] = useState<number | null>(null);
+  const appliedStyleRef = useRef<Basemap>('satellite');
+  const resizeDragRef = useRef<{ startY: number; startH: number } | null>(null);
+  const mapFrameRef = useRef<HTMLDivElement | null>(null);
+  // Đã có toạ độ thật (tin đang sửa / đã ghim) → mở bản đồ thẳng vào vị trí đó
+  const hasCoordsRef = useRef(
+    Number.isFinite(initial?.lat) &&
+      Number.isFinite(initial?.lng) &&
+      !(initial?.lat === 0 && initial?.lng === 0),
+  );
 
   const selectedWard = wards.find((w) => w.id === wardId) ?? wards[0];
   const resolvedStreet =
@@ -399,6 +430,7 @@ export function ListingLocationFields({
     (nextLat: number, nextLng: number, opts?: { resolveAddress?: boolean }) => {
       const roundedLat = Number(nextLat.toFixed(7));
       const roundedLng = Number(nextLng.toFixed(7));
+      hasCoordsRef.current = true;
       setLat(roundedLat);
       setLng(roundedLng);
       setCoordText(`${roundedLat}, ${roundedLng}`);
@@ -588,11 +620,13 @@ export function ListingLocationFields({
       const mapboxgl = (await import('mapbox-gl')).default;
       if (cancelled || !mapContainerRef.current) return;
       mapboxgl.accessToken = token;
+      // Có toạ độ → zoom thẳng vào vị trí; chưa có → toàn cảnh Cần Thơ
+      const atPin = hasCoordsRef.current;
       const map = new mapboxgl.Map({
         container: mapContainerRef.current,
-        style: 'mapbox://styles/mapbox/streets-v12',
-        center: [CAN_THO_MAP_CENTER.lng, CAN_THO_MAP_CENTER.lat],
-        zoom: CAN_THO_MAP_CENTER.zoom,
+        style: (BASEMAPS.find((b) => b.id === appliedStyleRef.current) ?? BASEMAPS[0]).style,
+        center: atPin ? [lng, lat] : [CAN_THO_MAP_CENTER.lng, CAN_THO_MAP_CENTER.lat],
+        zoom: atPin ? COORDS_ZOOM : CAN_THO_MAP_CENTER.zoom,
         attributionControl: false,
         maxBounds: CAN_THO_MAP_MAX_BOUNDS,
         minZoom: CAN_THO_MAP_MIN_ZOOM,
@@ -619,9 +653,22 @@ export function ListingLocationFields({
         applyCoords(e.lngLat.lat, e.lngLat.lng);
       });
 
+      // Mỗi lần kéo / zoom xong → cập nhật khung nhìn (debounce) để lọc danh sách đường
+      const syncView = () => {
+        if (viewTimerRef.current) clearTimeout(viewTimerRef.current);
+        viewTimerRef.current = setTimeout(() => {
+          const b = map.getBounds();
+          if (!b) return;
+          const r = (n: number) => Number(n.toFixed(5));
+          setViewBbox([r(b.getWest()), r(b.getSouth()), r(b.getEast()), r(b.getNorth())]);
+        }, 400);
+      };
+      map.on('moveend', syncView);
+
       map.on('load', () => {
         map.resize();
         setMapReady(true);
+        syncView();
       });
       mapRef.current = map;
       markerRef.current = marker;
@@ -644,10 +691,59 @@ export function ListingLocationFields({
     mapRef.current.resize();
   }, [active]);
 
+  // Đổi nền bản đồ (ghim là phần tử DOM nên giữ nguyên sau setStyle)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!mapReady || !map || appliedStyleRef.current === basemap) return;
+    appliedStyleRef.current = basemap;
+    map.setStyle((BASEMAPS.find((b) => b.id === basemap) ?? BASEMAPS[0]).style);
+  }, [basemap, mapReady]);
+
+  // Kéo giãn khung → bản đồ vẽ lại theo kích thước mới
+  useEffect(() => {
+    if (mapHeight == null) return;
+    mapRef.current?.resize();
+  }, [mapHeight]);
+
+  const currentFrameHeight = () => mapFrameRef.current?.getBoundingClientRect().height ?? 384;
+  const clampHeight = (h: number) => Math.min(MAP_MAX_HEIGHT, Math.max(MAP_MIN_HEIGHT, Math.round(h)));
+
   useEffect(() => {
     if (!mapReady || !markerRef.current || !coordsValid) return;
     markerRef.current.setLngLat([lng, lat]);
   }, [lat, lng, coordsValid, mapReady]);
+
+  // Đường thuộc phường đang chọn và cắt khung bản đồ hiện tại
+  useEffect(() => {
+    if (!filterByView || !viewBbox || !wardId) {
+      setStreetsInView(null);
+      return;
+    }
+    let cancelled = false;
+    setStreetsInViewLoading(true);
+    void getDistinctRoadNamesByWardAction(wardId, 'active', viewBbox).then((names) => {
+      if (cancelled) return;
+      setStreetsInView(names);
+      setStreetsInViewLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [filterByView, viewBbox, wardId]);
+
+  useEffect(
+    () => () => {
+      if (viewTimerRef.current) clearTimeout(viewTimerRef.current);
+    },
+    [],
+  );
+
+  // Danh sách hiển thị: chỉ đường trong khung; luôn giữ đường đang chọn để ô chọn không bị trống
+  const visibleStreetNames = useMemo(() => {
+    if (!filterByView || streetsInView == null) return streetNames;
+    const inView = new Set(streetsInView);
+    return streetNames.filter((n) => inView.has(n) || n === streetSelect);
+  }, [filterByView, streetsInView, streetNames, streetSelect]);
 
   const commitCoordText = (raw: string) => {
     const parsed = parseCoordPair(raw);
@@ -682,7 +778,7 @@ export function ListingLocationFields({
         value={mismatchDetail ? JSON.stringify(mismatchDetail) : ''}
       />
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_5.5rem_minmax(0,1.4fr)]">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_7.5rem_minmax(0,1.5fr)]">
         <label className={labelClass}>
           <span className={formLabelTextCls}>
             Phường / Xã *{' '}
@@ -727,11 +823,29 @@ export function ListingLocationFields({
           />
         </label>
 
+        {/* Nhiều phòng cùng địa chỉ: mã phòng giúp hệ thống không nhầm là đăng lại tin cũ */}
+        <label className={labelClass}>
+          <span className={formLabelTextCls}>Mã phòng</span>
+          <input
+            name="roomCode"
+            defaultValue={initial?.roomCode || ''}
+            placeholder="P302 (nếu có)"
+            maxLength={50}
+            className={inputClass}
+            autoComplete="off"
+            title="Nhập khi bạn đăng nhiều phòng trong cùng một căn nhà / dãy trọ"
+          />
+        </label>
+
         <label className={labelClass}>
           <span className={formLabelTextCls}>
             Tên đường *{' '}
             <span className="font-normal text-slate-400">
-              {streetsLoading ? '…' : streetNames.length || '0'}
+              {streetsLoading
+                ? '…'
+                : filterByView && streetsInView != null
+                  ? `${visibleStreetNames.length}/${streetNames.length}`
+                  : streetNames.length || '0'}
             </span>
           </span>
           <select
@@ -753,7 +867,7 @@ export function ListingLocationFields({
             className={inputClass}
             disabled={streetsLoading}
           >
-            {streetNames.map((s) => (
+            {visibleStreetNames.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -779,6 +893,29 @@ export function ListingLocationFields({
             autoComplete="off"
           />
         </label>
+      ) : null}
+
+      {token ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+          <label className="inline-flex cursor-pointer items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={filterByView}
+              onChange={(e) => setFilterByView(e.target.checked)}
+              className="accent-teal-700"
+            />
+            Chỉ hiện đường trong khung bản đồ
+          </label>
+          {filterByView && streetsInView != null ? (
+            <span className="text-slate-500">
+              {streetsInViewLoading
+                ? 'Đang lọc…'
+                : streetsInView.length > 0
+                  ? `${streetsInView.length} đường trong khung — kéo / zoom bản đồ để đổi danh sách.`
+                  : 'Không có đường nào trong khung — zoom ra hoặc bỏ lọc.'}
+            </span>
+          ) : null}
+        </div>
       ) : null}
 
       <p className="truncate rounded-lg border border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
@@ -831,10 +968,79 @@ export function ListingLocationFields({
           }
         >
           {token ? (
-            <div
-              ref={mapContainerRef}
-              className={compact ? 'h-72 w-full bg-slate-100 lg:h-80' : 'h-64 w-full bg-slate-100 sm:h-72'}
-            />
+            <div ref={mapFrameRef} className="relative">
+              <div
+                ref={mapContainerRef}
+                style={mapHeight != null ? { height: mapHeight } : undefined}
+                className={
+                  mapHeight != null
+                    ? 'w-full bg-slate-100'
+                    : compact
+                      ? 'h-96 w-full bg-slate-100 lg:h-[28rem]'
+                      : 'h-80 w-full bg-slate-100 sm:h-96'
+                }
+              />
+              {/* Chọn nền: bản đồ / địa hình / vệ tinh */}
+              <div
+                role="radiogroup"
+                aria-label="Nền bản đồ"
+                className="absolute left-2 top-2 z-10 flex overflow-hidden rounded-md border border-slate-200 bg-white text-[12px] font-semibold shadow-sm"
+              >
+                {BASEMAPS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={basemap === b.id}
+                    onClick={() => setBasemap(b.id)}
+                    className={`px-2.5 py-1 transition ${
+                      basemap === b.id ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+              {/* Nắm kéo mép dưới để thay đổi chiều cao khung; nhấp đúp để về mặc định */}
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Kéo để thay đổi chiều cao bản đồ"
+                aria-valuemin={MAP_MIN_HEIGHT}
+                aria-valuemax={MAP_MAX_HEIGHT}
+                aria-valuenow={mapHeight ?? undefined}
+                tabIndex={0}
+                title="Kéo để thay đổi chiều cao · nhấp đúp để đặt lại"
+                className="group absolute inset-x-0 bottom-0 z-10 flex h-8 cursor-ns-resize touch-none items-end justify-center pb-1.5 focus:outline-none"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  resizeDragRef.current = { startY: e.clientY, startH: currentFrameHeight() };
+                }}
+                onPointerMove={(e) => {
+                  const d = resizeDragRef.current;
+                  if (d) setMapHeight(clampHeight(d.startH + (e.clientY - d.startY)));
+                }}
+                onPointerUp={() => {
+                  resizeDragRef.current = null;
+                }}
+                onPointerCancel={() => {
+                  resizeDragRef.current = null;
+                }}
+                onDoubleClick={() => setMapHeight(null)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                  e.preventDefault();
+                  setMapHeight(clampHeight(currentFrameHeight() + (e.key === 'ArrowDown' ? 40 : -40)));
+                }}
+              >
+                <span className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-md transition group-hover:border-teal-600 group-hover:text-teal-700 group-focus-visible:ring-2 group-focus-visible:ring-teal-600">
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M8 2v12M5 5l3-3 3 3M5 11l3 3 3-3" />
+                  </svg>
+                  Kéo để đổi chiều cao
+                </span>
+              </div>
+            </div>
           ) : (
             <div className="flex h-32 items-center justify-center bg-slate-100 px-3 text-center text-xs text-slate-500">
               Thiếu NEXT_PUBLIC_MAPBOX_TOKEN — nhập tọa độ thủ công.

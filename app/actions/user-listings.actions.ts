@@ -50,6 +50,17 @@ export type UserListingFormState = {
 };
 
 const INITIAL: UserListingFormState = { error: null, message: null };
+
+/** Kết quả chống xoá tin đăng lại (NestJS trả kèm khi tin trùng tin vừa xoá / hết hạn) */
+type RepostOutcome = {
+  offense: number;
+  points: number;
+  outcome: 'ALLOW_WITH_PENALTY' | 'BLOCK_REPOST_PENALTY' | 'BLOCK_TEMP_BANNED';
+  blocked: boolean;
+  message: string;
+  parentCode?: string | null;
+  postingLockedUntil?: string | null;
+};
 const API = `${getNestApiBaseUrl()}/listings`;
 
 function getAuthHeaders(json = true) {
@@ -476,6 +487,9 @@ export type NearbyListingItem = {
   /** Cơ sở nhiều khu: đã có phòng nhưng không còn phòng trống */
   isFull: boolean;
   isMultiZone: boolean;
+  /** Loại người đăng + đã xác minh — dựng nhãn môi giới trên thẻ */
+  posterType?: string | null;
+  isVerified?: boolean;
   /** Giá cao nhất giữa các khu / phòng (chỉ cơ sở nhiều khu) */
   priceMax?: number;
   totalRooms?: number;
@@ -523,6 +537,8 @@ export async function getNearbyListingsAction(opts: {
         isExpired?: boolean | null;
         isFull?: boolean | null;
         isMultiZone?: boolean | null;
+        posterType?: string | null;
+        isVerified?: boolean | null;
         priceMax?: number | null;
         totalRooms?: number | null;
         vacantRooms?: number | null;
@@ -548,6 +564,8 @@ export async function getNearbyListingsAction(opts: {
         isExpired: row.isExpired === true,
         isFull: row.isFull === true,
         isMultiZone: row.isMultiZone === true,
+        posterType: row.posterType ? String(row.posterType) : null,
+        isVerified: row.isVerified === true,
         ...(row.isMultiZone === true
           ? {
               priceMax: optNum(row.priceMax),
@@ -729,9 +747,7 @@ async function saveUserListingFromForm(
     return { error: 'Nháp cần ít nhất tiêu đề hoặc giá/diện tích ở bước 1.', message: null };
   }
 
-  const mediaKey =
-    opts.mode === 'update' ? opts.listingId : `tmp-${profile.id}-${Date.now()}`;
-  const saved = await saveListingImageFiles(uploadedFiles, profile.id, mediaKey);
+  const saved = await saveListingImageFiles(uploadedFiles);
   if (saved.error) {
     return { error: saved.error, message: null };
   }
@@ -880,6 +896,8 @@ async function saveUserListingFromForm(
     street: street || existing?.street || undefined,
     roadNameId: roadNameId || undefined,
     houseNumber: houseNumber || existing?.houseNumber || undefined,
+    // Mã phòng: form luôn gửi ('' = xoá); không có field → giữ giá trị cũ
+    roomCode: formData.has('roomCode') ? asTrimmed(formData, 'roomCode') || undefined : existing?.roomCode,
     floor: showUnitDetails ? asTrimmed(formData, 'floor') || existing?.floor || undefined : undefined,
     // Kích thước (m) — form luôn gửi field ('' = xoá); không có field (tin nhiều khu) → giữ giá trị cũ
     roomLength: formData.has('roomLength')
@@ -911,7 +929,7 @@ async function saveUserListingFromForm(
     ...(formData.has('privacyLevel') ? { privacyLevel: privacyLevelFromForm(asTrimmed(formData, 'privacyLevel')) } : {}),
   };
 
-  const result = await apiJson<NestListing>('/upsert-full', {
+  const result = await apiJson<NestListing & { repost?: RepostOutcome | null }>('/upsert-full', {
     method: 'POST',
     body: JSON.stringify(payload),
     // Chỉ gửi tin đi duyệt mới kèm token; nháp được NestJS bỏ qua (skipIf: isDraftSave)
@@ -924,9 +942,19 @@ async function saveUserListingFromForm(
   const listing = mapNestListingToUserListing(result.data);
   revalidateListingPaths(listing.id);
 
+  // Đăng lại tin vừa xoá / hết hạn (chống xoá tin đăng lại): tái phạm → tin bị từ chối, báo lỗi rõ ràng
+  const repost = result.data.repost ?? null;
+  if (repost?.blocked) {
+    revalidatePath('/dashboard/uy-tin');
+    return { error: repost.message, message: null, listingId: listing.id, savedImageUrls: listing.images || [] };
+  }
+  if (repost) revalidatePath('/dashboard/uy-tin');
+
   return {
     error: null,
-    message:
+    message: repost
+      ? `Đã gửi tin đăng — chờ kiểm duyệt. ${repost.message}`
+      :
       opts.mode === 'update'
         ? status === 'draft'
           ? 'Đã cập nhật và lưu nháp.'
@@ -986,6 +1014,8 @@ export type ListingEngagementBucket = {
   roomTypeId?: number | null;
   roomTypeName?: string;
   districtName?: string;
+  wardName?: string;
+  wardId?: string | null;
   count: number;
 };
 
@@ -993,6 +1023,8 @@ export type ListingTopViewed = {
   listingId: string;
   title: string;
   views: number;
+  /** Chỉ có ở danh sách "tin mới nhất" */
+  createdAt?: string;
 };
 
 export type MyListingEngagementStats = {
@@ -1006,8 +1038,12 @@ export type MyListingEngagementStats = {
     byRoomType: ListingEngagementBucket[];
     byPriceBand: ListingEngagementBucket[];
     byDistrict: ListingEngagementBucket[];
+    /** Theo xã / phường */
+    byWard: ListingEngagementBucket[];
   };
   topListings: ListingTopViewed[];
+  /** Tin mới đăng nhất + lượt xem trong kỳ */
+  latestListings: ListingTopViewed[];
 };
 
 const EMPTY_ENGAGEMENT_SUMMARY: ListingEngagementSummary = {
@@ -1053,8 +1089,10 @@ export async function getMyListingEngagementStatsAction(
         byRoomType: data.views?.byRoomType || [],
         byPriceBand: data.views?.byPriceBand || [],
         byDistrict: data.views?.byDistrict || [],
+        byWard: data.views?.byWard || [],
       },
       topListings: Array.isArray(data.topListings) ? data.topListings : [],
+      latestListings: Array.isArray(data.latestListings) ? data.latestListings : [],
     },
     error: null,
   };

@@ -1,6 +1,9 @@
 'use client';
 
 import Image from 'next/image';
+import { useListingFavorites } from '@/lib/use-listing-favorites';
+import { posterBadge } from '@/lib/poster-badge';
+import { baseListingId } from '@/lib/listing-zones';
 import Link from 'next/link';
 import { ListingKeywords } from './ListingKeywords';
 import { ListingAmenities } from './ListingAmenities';
@@ -11,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   formatVnd,
-  POSTER_TYPE_LABEL,
+  type RoomListingPosterType,
   type SampleRoomListing,
 } from '@/lib/sample-room-listings';
 import { buildListingPublicPath } from '@/lib/listing-slug';
@@ -19,6 +22,9 @@ import type { ListingDetailPrefetch } from '@/lib/listing-detail-prefetch';
 import {
   formatListingPostedAgo,
   formatListingTitleTiming,
+  formatListingUpdatedAgo,
+  isListingExpired,
+  isListingRecentlyPosted,
   getListingValidityKind,
   LISTING_VALIDITY_META,
   shouldShowBedrooms,
@@ -29,7 +35,7 @@ import {
   isValidListingMapCoords,
   type ListingMapNearbyMarker,
 } from '@/components/maps/ListingLocationMap';
-import { PRIVACY_PUBLIC_NOTE } from '@/lib/location-privacy';
+import { LocationPrivacyNote } from '@/components/listings/LocationPrivacyNote';
 import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
 import { ListingContactCard } from '@/components/listings/ListingContactCard';
 import { ListingNearbyAmenities } from '@/components/listings/ListingNearbyAmenities';
@@ -37,6 +43,7 @@ import { ReportListingButton } from '@/components/listings/ReportListingButton';
 import { ListingPriceInsights } from '@/components/listings/ListingPriceInsights';
 import { ListingServicePartners } from '@/components/service-partners/ListingServicePartners';
 import { NearbyListingCardsSkeleton } from '@/components/listings/ListingDetailSkeletons';
+import { MarketingHeader } from '@/components/layout/MarketingHeader';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { useDetailAsyncLoading } from '@/components/loading/useDetailAsyncLoading';
 import {
@@ -58,13 +65,63 @@ import { ListingZonesSection } from '@/components/listings/ListingZonesSection';
 import { vacancyLabel } from '@/lib/listing-zones';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 import { depositSummary, rentalTermRows } from '@/lib/rental-terms';
+import { VerifiedLocationBadge } from '@/components/listings/VerifiedLocationBadge';
 
-const FAVORITES_STORAGE_KEY = 'landifi-map-favorites';
 
 function formatDistanceKm(km: number) {
   if (!Number.isFinite(km) || km <= 0) return '—';
   if (km < 1) return `${Math.round(km * 1000)} m`;
   return `${km.toFixed(2)} km`;
+}
+
+/** Nhãn "Mới" góc ảnh thẻ tin gợi ý / tin gần đây */
+function CardNewBadge({ postedAt }: { postedAt?: string | null }) {
+  if (!isListingRecentlyPosted({ postedAt: postedAt ?? undefined })) return null;
+  return <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">Mới</span>;
+}
+
+/** Nhãn người đăng trên thẻ tin: Môi giới xác minh / chuyên nghiệp (nổi bật), Chủ nhà, Khách lẻ */
+function CardPosterBadge({ posterType, isVerified }: { posterType?: string | null; isVerified?: boolean }) {
+  if (!posterType) return null;
+  const type: RoomListingPosterType =
+    posterType === 'moi_gioi' || posterType === 'broker'
+      ? 'moi_gioi'
+      : posterType === 'chu_nha' || posterType === 'dang_thue' || posterType === 'khach'
+        ? posterType
+        : 'khach';
+  const badge = posterBadge({ posterType: type, verifiedBroker: type === 'moi_gioi' || isVerified === true });
+  const strong = badge.kind === 'broker' || badge.kind === 'brokerPro';
+  return (
+    <span
+      title={badge.title}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+        strong ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
+      }`}
+    >
+      {strong ? (
+        <svg viewBox="0 0 16 16" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="m3.5 8.5 3 3 6-6.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : null}
+      {badge.label}
+    </span>
+  );
+}
+
+/** Nhãn giải thích vì sao tin được gợi ý: so với tin đang xem (cùng loại phòng / tầm giá / diện tích / phường) */
+function suggestedMatchLabels(
+  current: SampleRoomListing,
+  item: { price?: string | number | null; area?: string | number | null; address?: string | null; roomType?: { name?: string } | null },
+): string[] {
+  const labels: string[] = [];
+  const price = Number(item.price) || 0;
+  const area = Number(item.area) || 0;
+  const norm = (v?: string | null) => (v ?? '').trim().toLowerCase();
+  if (current.roomType && norm(item.roomType?.name) === norm(current.roomType)) labels.push('Cùng loại phòng');
+  if (price > 0 && current.price > 0 && Math.abs(price - current.price) / current.price <= 0.15) labels.push('Cùng tầm giá');
+  if (area > 0 && current.area > 0 && Math.abs(area - current.area) / current.area <= 0.2) labels.push('Diện tích tương đương');
+  if (current.ward && norm(item.address).includes(norm(current.ward))) labels.push('Cùng phường');
+  return labels.slice(0, 3);
 }
 
 function listingCardMeta(parts: Array<string | false | null | undefined>) {
@@ -388,7 +445,9 @@ export function RoomListingDetail({
   const validity = getListingValidityKind(listing);
   const validityMeta = LISTING_VALIDITY_META[validity];
 
-  const [isFavorite, setIsFavorite] = useState(false);
+  // Lưu tin gắn với tài khoản; khách bấm lưu → chuyển tới đăng nhập
+  const { favoriteIds: savedIds, toggleFavorite: toggleSaved } = useListingFavorites(isLoggedIn);
+  const isFavorite = savedIds.includes(baseListingId(listing));
   const [shareHint, setShareHint] = useState<string | null>(null);
   const [suggested, setSuggested] = useState<SuggestedListingItem[]>([]);
   const [nearbyListings, setNearbyListings] = useState<NearbyListingItem[]>(prefetch?.nearbyListings ?? []);
@@ -491,38 +550,9 @@ export function RoomListingDetail({
     };
   }, [listing.id, listing.lat, listing.lng, nearbyRadiusKm, track]);
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) {
-        setIsFavorite(parsed.filter((id): id is string => typeof id === 'string').includes(listing.id));
-      }
-    } catch {
-      // ignore
-    }
-  }, [listing.id]);
-
   const toggleFavorite = useCallback(() => {
-    setIsFavorite((prev) => {
-      const next = !prev;
-      try {
-        const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-        const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-        const ids = Array.isArray(parsed)
-          ? parsed.filter((id): id is string => typeof id === 'string')
-          : [];
-        const set = new Set(ids);
-        if (next) set.add(listing.id);
-        else set.delete(listing.id);
-        window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([...set]));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, [listing.id]);
+    toggleSaved(baseListingId(listing));
+  }, [toggleSaved, listing]);
 
   const onShare = async () => {
     const ok = await copyDetailLink(listing);
@@ -534,54 +564,22 @@ export function RoomListingDetail({
   // Tin ẩn vị trí đang chờ tính ghim công khai → không có toạ độ thật để vẽ
   const hasValidCoords = !listing.locationPending && isValidListingMapCoords(listing.lat, listing.lng);
   const locationHidden = (listing.privacyLevel ?? 0) > 0;
-  const titleTiming = formatListingTitleTiming(listing);
+  const titleTiming = isListingExpired(listing)
+    ? { kind: 'expired' as const, text: 'Tin hết hạn' }
+    : { kind: 'updated' as const, text: formatListingUpdatedAgo(listing) || formatListingTitleTiming(listing).text };
 
   return (
     <div className="min-h-screen bg-[#f4f8f6] text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <div className="flex min-w-0 items-center gap-4">
-            <Link href="/" className="min-w-0 shrink" aria-label={`Trang chủ ${BRAND_NAME}`}>
-              <Image
-                src={BRAND_LOGO.horizontal}
-                alt={BRAND_NAME}
-                width={BRAND_LOGO_SIZE.horizontal.width}
-                height={BRAND_LOGO_SIZE.horizontal.height}
-                className="h-11 w-auto max-w-full sm:h-14"
-                priority
-              />
-            </Link>
-            <nav className="hidden items-center gap-1 border-l border-slate-200 pl-4 text-[13px] text-slate-500 md:flex" aria-label="Breadcrumb">
-              <Link href="/tin-dang-tro" className="rounded-md px-1.5 py-1 hover:bg-slate-100 hover:text-slate-800">
-                Tin đăng
-              </Link>
-              <span className="text-slate-300">/</span>
-              <span className="max-w-[260px] truncate px-1 text-slate-700">
-                {listing.title}
-              </span>
-            </nav>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href={`/maps?id=${encodeURIComponent(listing.id)}`}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-50"
-            >
-              Bản đồ
-            </Link>
-            <PostListingButton
-              isLoggedIn={isLoggedIn}
-              className="rounded-lg bg-landifi-yellow px-3.5 py-2 text-sm font-bold whitespace-nowrap text-landifi-ink hover:brightness-105"
-            />
-          </div>
-        </div>
-      </header>
+      <MarketingHeader isLoggedIn={isLoggedIn} currentPath="/tin-dang-tro" />
 
       <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
-        <div className="mb-3 md:hidden">
-          <Link href="/tin-dang-tro" className="text-[13px] font-medium text-[#115E59] hover:underline">
-            ← Quay lại danh sách tin
+        <nav className="mb-4 flex min-w-0 items-center gap-1 text-[13px] text-slate-500" aria-label="Breadcrumb">
+          <Link href="/tin-dang-tro" className="shrink-0 rounded-md px-1.5 py-1 hover:bg-slate-100 hover:text-slate-800">
+            Tin đăng
           </Link>
-        </div>
+          <span className="shrink-0 text-slate-300">/</span>
+          <span className="min-w-0 truncate px-1 text-slate-700">{listing.title}</span>
+        </nav>
 
         <div className="grid min-w-0 gap-6 lg:grid-cols-[1.6fr_0.85fr]">
           <div className="min-w-0 space-y-5">
@@ -600,13 +598,14 @@ export function RoomListingDetail({
                     {listing.roomType}
                   </span>
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                    {POSTER_TYPE_LABEL[listing.posterType]}
+                    {posterBadge(listing).label}
                   </span>
-                  {listing.verifiedBroker ? (
+                  {listing.verifiedBroker && listing.posterType !== 'moi_gioi' ? (
                     <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800">
                       Đã xác minh
                     </span>
                   ) : null}
+                  {listing.locationVerified ? <VerifiedLocationBadge verifiedAt={listing.locationVerifiedAt} /> : null}
                 </div>
                   <div className="relative flex shrink-0 items-center gap-0.5">
                     <button
@@ -649,19 +648,23 @@ export function RoomListingDetail({
                 <div>
                   <div className="min-w-0">
                     <h1 className="detail-title">{listing.title}</h1>
-                    <p className="mt-2 flex items-start gap-1.5 text-sm text-slate-600">
-                      <svg viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-                        <path d="M10 17.5s5-4.3 5-8.2a5 5 0 1 0-10 0c0 3.9 5 8.2 5 8.2Z" strokeLinejoin="round" />
-                        <circle cx="10" cy="9.2" r="1.7" />
-                      </svg>
-                      <span className="min-w-0">{listing.address}</span>
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                      <p className="flex min-w-0 flex-1 basis-56 items-start gap-1.5 text-sm text-slate-600">
+                        <svg viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+                          <path d="M10 17.5s5-4.3 5-8.2a5 5 0 1 0-10 0c0 3.9 5 8.2 5 8.2Z" strokeLinejoin="round" />
+                          <circle cx="10" cy="9.2" r="1.7" />
+                        </svg>
+                        <span className="min-w-0">{listing.address}</span>
+                      </p>
+                      <p
+                        className={`shrink-0 pl-[22px] text-[12px] whitespace-nowrap sm:pl-0 sm:pt-0.5 ${titleTiming.kind === 'expired' ? 'text-slate-400' : 'text-slate-500'}`}
+                      >
+                        {titleTiming.text}
+                      </p>
+                    </div>
                     {locationHidden ? (
-                      <p className="mt-1 pl-[22px] text-[12px] text-slate-500">{PRIVACY_PUBLIC_NOTE}</p>
+                      <LocationPrivacyNote radiusM={listing.privacyRadiusM} className="mt-2" />
                     ) : null}
-                    <p className={`mt-1 pl-[22px] text-[13px] ${titleTiming.kind === 'expired' ? 'text-slate-400' : 'text-slate-500'}`}>
-                      {titleTiming.text}
-                    </p>
                   </div>
                 </div>
 
@@ -718,6 +721,31 @@ export function RoomListingDetail({
               />
             ) : null}
 
+            {/* Chi phí + điều kiện thuê + tiện nghi gộp một thẻ: dòng nhãn — giá trị, không ô trống */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:p-5">
+              <h2 className="detail-h2">Chi phí &amp; điều kiện thuê</h2>
+              <dl className="mt-3 grid grid-cols-1 gap-x-10 sm:grid-cols-2">
+                {[
+                  ['Tiền cọc', depositSummary(listing, formatVnd)],
+                  ['Phí dịch vụ', listing.serviceFee > 0 ? `${formatVnd(listing.serviceFee)}/tháng` : 'Không'],
+                  ['Điện', `${formatVnd(listing.electricPrice)}/kWh`],
+                  ['Nước', `${formatVnd(listing.waterPrice)}/m³`],
+                  ...rentalTerms.map((row) => [row.label, row.value] as [string, string]),
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="flex items-baseline justify-between gap-4 border-b border-slate-100 py-2.5 last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
+                  >
+                    <dt className="text-sm text-slate-500">{label}</dt>
+                    <dd className="text-right text-sm font-bold text-slate-900 tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <ListingAmenities amenities={listing.amenities} catalog={amenityCatalog} embedded />
+            </section>
+
+            <ListingVideos videoUrl={listing.videoUrl} reviewLinks={listing.reviewLinks} />
+
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:p-5">
               <h2 className="detail-h2">
                 Mô tả
@@ -726,49 +754,6 @@ export function RoomListingDetail({
                 <ListingRichDescription source={listing.descriptionRich ?? listing.description} />
               </p>
             </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:p-5">
-              <h2 className="detail-h2">
-                Chi phí
-              </h2>
-              <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[
-                  ['Tiền cọc', depositSummary(listing, formatVnd)],
-                  [
-                    'Phí DV',
-                    listing.serviceFee > 0 ? `${formatVnd(listing.serviceFee)}/tháng` : 'Không',
-                  ],
-                  ['Điện', `${formatVnd(listing.electricPrice)}/kWh`],
-                  ['Nước', `${formatVnd(listing.waterPrice)}/m³`],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5"
-                  >
-                    <dt className="detail-eyebrow">{label}</dt>
-                    <dd className="mt-0.5 text-sm font-bold text-slate-800">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            {rentalTerms.length > 0 ? (
-              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:p-5">
-                <h2 className="detail-h2">Điều kiện thuê</h2>
-                <dl className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  {rentalTerms.map((row) => (
-                    <div key={row.key} className="rounded-xl border border-teal-100 bg-teal-50/60 px-3 py-2.5">
-                      <dt className="detail-eyebrow">{row.label}</dt>
-                      <dd className="mt-0.5 text-sm font-bold text-slate-800">{row.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            ) : null}
-
-            <ListingVideos videoUrl={listing.videoUrl} reviewLinks={listing.reviewLinks} />
-
-            <ListingAmenities amenities={listing.amenities} catalog={amenityCatalog} />
 
             <ListingNearbyAmenities
               lat={listing.lat}
@@ -786,7 +771,7 @@ export function RoomListingDetail({
             <ListingServicePartners wardId={listing.wardId} initial={prefetch?.servicePartners ?? null} />
           </div>
 
-          <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
             <ListingContactCard listing={listing} isLoggedIn={isLoggedIn} />
 
             {hasValidCoords ? (
@@ -808,8 +793,7 @@ export function RoomListingDetail({
                 {locationHidden ? (
                   // Ghim chỉ là ước tính trên tuyến đường — không đưa toạ độ / chỉ đường để tránh dẫn người thuê sai chỗ
                   <p className="px-4 py-2.5 text-[11px] leading-snug text-slate-500 sm:px-5">
-                    Vị trí ước tính trong bán kính khoảng {listing.privacyRadiusM || '—'} m quanh ghim.{' '}
-                    Liên hệ người đăng để xem địa chỉ chính xác.
+                    Ghim trên bản đồ chỉ là vị trí ước tính trong bán kính khoảng {listing.privacyRadiusM || '—'} m.
                   </p>
                 ) : (
                 <div className="flex items-center justify-between gap-2 px-4 py-2.5 text-[11px] text-slate-500 sm:px-5">
@@ -894,8 +878,10 @@ export function RoomListingDetail({
                             Chưa có ảnh
                           </div>
                         )}
-                        {item.isExpired || vacancy ? (
-                          <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+                        <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+                          {item.isExpired ? null : <CardNewBadge postedAt={item.postedAt} />}
+                          {item.isExpired || vacancy ? (
+                            <>
                             {item.isExpired ? (
                               <span className="rounded-full bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-white">
                                 Hết hạn
@@ -910,11 +896,21 @@ export function RoomListingDetail({
                                 {vacancy}
                               </span>
                             ) : null}
-                          </div>
+                            </>
+                          ) : null}
+                        </div>
+                        {item.distanceKm > 0 ? (
+                          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
+                            <svg viewBox="0 0 20 20" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                              <path d="M10 17.5s5-4.3 5-8.2a5 5 0 1 0-10 0c0 3.9 5 8.2 5 8.2Z" strokeLinejoin="round" />
+                            </svg>
+                            Cách {formatDistanceKm(item.distanceKm)}
+                          </span>
                         ) : null}
                       </div>
                       <div className="p-3">
-                        <p className="line-clamp-2 text-sm font-semibold text-slate-900">{item.title}</p>
+                        <CardPosterBadge posterType={item.posterType} isVerified={item.isVerified} />
+                        <p className="mt-1.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.title}</p>
                         <p className="mt-1 text-sm font-bold text-[#115E59]">
                           {showPriceRange ? <span className="text-xs font-medium text-slate-500">Từ </span> : null}
                           {formatVnd(item.price)}
@@ -924,7 +920,6 @@ export function RoomListingDetail({
                           {listingCardMeta([
                             item.area > 0 ? `${item.area} m²` : null,
                             item.roomType || item.address || '—',
-                            item.distanceKm > 0 ? formatDistanceKm(item.distanceKm) : null,
                             formatListingPostedAgo(item) || null,
                           ])}
                         </p>
@@ -952,6 +947,7 @@ export function RoomListingDetail({
                 const price = Number(item.price) || 0;
                 const area = Number(item.area) || 0;
                 const cover = item.coverImage || null;
+                const matchLabels = suggestedMatchLabels(listing, item);
                 return (
                   <Link
                     key={item.id}
@@ -973,9 +969,19 @@ export function RoomListingDetail({
                           Chưa có ảnh
                         </div>
                       )}
+                      {item.isExpired ? (
+                        <span className="absolute left-2 top-2 rounded-full bg-slate-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                          Hết hạn
+                        </span>
+                      ) : (
+                        <span className="absolute left-2 top-2 flex gap-1">
+                          <CardNewBadge postedAt={item.postedAt} />
+                        </span>
+                      )}
                     </div>
                     <div className="p-3">
-                      <p className="line-clamp-2 text-sm font-semibold text-slate-900">{item.title}</p>
+                      <CardPosterBadge posterType={item.posterType} isVerified={item.isVerified} />
+                      <p className="mt-1.5 line-clamp-2 text-sm font-semibold text-slate-900">{item.title}</p>
                       <p className="mt-1 text-sm font-bold text-[#115E59]">
                         {formatVnd(price)}/tháng
                       </p>
@@ -986,6 +992,18 @@ export function RoomListingDetail({
                           formatListingPostedAgo(item) || null,
                         ])}
                       </p>
+                      {matchLabels.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {matchLabels.map((label) => (
+                            <span
+                              key={label}
+                              className="rounded-full border border-[#0F766E]/20 bg-[#F0FDFA] px-2 py-0.5 text-[10px] font-semibold text-[#115E59]"
+                            >
+                              {label}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </Link>
                 );

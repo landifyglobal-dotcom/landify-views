@@ -48,6 +48,7 @@ export default async function EditUserListingPage({ params }: { params: { id: st
         roomTypeOptions={roomTypeOptions}
         needsPosterRoleSelection={Boolean(profile.needsPosterRoleSelection)}
         lockedPosterRole={profile.posterRole ?? null}
+        brokerLevel={profile.brokerLevel ?? 0}
       />
     </div>
   );

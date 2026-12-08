@@ -51,6 +51,9 @@ export type SuggestedListingItem = {
   interestScore?: number;
   roomType?: { id?: number; name?: string } | null;
   isExpired?: boolean;
+  /** Loại người đăng (moi_gioi / chu_nha / khach…) + đã xác minh — dựng nhãn môi giới trên thẻ */
+  posterType?: string | null;
+  isVerified?: boolean;
 };
 
 export async function logSearchEventAction(

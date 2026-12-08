@@ -5,6 +5,8 @@ import { normalizeEntitlement, normalizeWallet } from '@/lib/billing';
 import type { MyProfile } from '@/app/actions/profile.actions';
 import type { MapAccount } from '@/lib/map-account';
 import { isSelectablePosterRole } from '@/lib/poster-role';
+import { buildPosterPublicPath } from '@/lib/poster-public-path';
+import { brokerProfilePath } from '@/lib/broker-profile';
 
 const ADMIN_ROLES = new Set(['ADMIN', 'MANAGER']);
 
@@ -29,6 +31,18 @@ function roleLabelOf(profile: MyProfile, role: string) {
   if (role === 'ADMIN') return 'Quản trị viên';
   if (role === 'MANAGER') return 'Quản lý';
   return profile.posterRoleLabel?.trim() || 'Thành viên';
+}
+
+/**
+ * Trang tin công khai của chính người đăng: ưu tiên hồ sơ /moi-gioi/{ho-ten}-{ma20}
+ * (hiện cả tin đăng); chưa có mã công khai thì rơi về /nguoi-dang/{id}.
+ */
+function posterPagePathOf(profile: MyProfile) {
+  const code = String(profile.publicCode || '').trim();
+  if (/^[A-Za-z0-9]{20}$/.test(code)) {
+    return brokerProfilePath({ fullname: profile.fullname, publicCode: code });
+  }
+  return buildPosterPublicPath({ accountId: profile.id });
 }
 
 /** Hồ sơ + ví LAND + gói + số thông báo chưa đọc cho panel tài khoản trên bản đồ. */
@@ -58,6 +72,7 @@ export async function loadMapAccount(): Promise<MapAccount | null> {
     roleLabel: roleLabelOf(profile, role),
     isAdmin,
     isEmailVerified: profile.isEmailVerified !== false,
+    isBroker: (profile.brokerLevel ?? 0) > 0,
     brokerLevelLabel: (profile.brokerLevel ?? 0) > 0 ? profile.brokerLevelLabel || null : null,
     canManageOrganization: profile.canManageOrganization === true,
     canManageListings,
@@ -68,5 +83,6 @@ export async function loadMapAccount(): Promise<MapAccount | null> {
     usedListings: billing && canManageListings ? Number(billing.usedListings ?? 0) : null,
     maxListings: entitlement ? entitlement.maxListings : null,
     unreadNotifications: Number(unread?.unread) || 0,
+    posterPagePath: canManageListings ? posterPagePathOf(profile) : null,
   };
 }

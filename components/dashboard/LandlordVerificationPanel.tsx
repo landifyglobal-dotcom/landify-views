@@ -12,7 +12,7 @@ const inputClass =
 
 /**
  * Xác thực Chủ nhà (trang quản lý riêng): người đăng mặc định là Khách lẻ (miễn phí 1 tin);
- * muốn đăng với vai trò Chủ nhà → nộp CCCD (bắt buộc) + địa chỉ & giấy tờ nhà (tuỳ chọn) → admin duyệt.
+ * muốn đăng với vai trò Chủ nhà → nộp CCCD (bắt buộc) + địa chỉ + giấy tờ đất / giấy chứng nhận kinh doanh (bắt buộc) → admin duyệt.
  * Dùng chung API / bảng hồ sơ với xác thực môi giới (targetRole = 'chu_nha').
  */
 export function LandlordVerificationPanel({ status }: { status: MyBrokerStatus }) {
@@ -57,6 +57,9 @@ export function LandlordVerificationPanel({ status }: { status: MyBrokerStatus }
     if (!/^\d{12}$/.test(idNumber.replace(/\s/g, ''))) return fieldError('ll-id-number', 'Số CCCD phải gồm đúng 12 chữ số.');
     if (!idFront) return fieldError('ll-id-front', 'Tải ảnh mặt trước CCCD.');
     if (!idBack) return fieldError('ll-id-back', 'Tải ảnh mặt sau CCCD.');
+    if (!propertyDoc) {
+      return fieldError('ll-property-doc', 'Tải giấy tờ đất hoặc giấy chứng nhận kinh doanh để được gắn nhãn Chủ nhà.');
+    }
 
     const fd = new FormData();
     fd.set('targetRole', 'chu_nha');
@@ -223,7 +226,7 @@ export function LandlordVerificationPanel({ status }: { status: MyBrokerStatus }
 
           <div className="space-y-3 border-t border-slate-100 pt-4">
             <p className="text-sm font-semibold text-slate-800">
-              Thông tin nhà trọ <span className="font-normal text-slate-500">(không bắt buộc — giúp duyệt nhanh hơn)</span>
+              Thông tin nhà trọ <span className="font-normal text-slate-500">(giấy tờ bắt buộc để được gắn nhãn Chủ nhà)</span>
             </p>
             <label className="block space-y-1.5 text-sm">
               <span className="font-medium text-slate-700">Địa chỉ nhà trọ</span>
@@ -238,8 +241,8 @@ export function LandlordVerificationPanel({ status }: { status: MyBrokerStatus }
             <div className="sm:w-1/2">
               <ImagePicker
                 id="ll-property-doc"
-                label="Giấy tờ nhà / hợp đồng cho thuê"
-                hint="Sổ hồng, giấy phép kinh doanh nhà trọ hoặc hợp đồng — che thông tin không cần thiết"
+                label="Giấy tờ đất / Giấy chứng nhận kinh doanh *"
+                hint="Sổ hồng / giấy chứng nhận quyền sử dụng đất hoặc giấy chứng nhận đăng ký kinh doanh nhà trọ — che thông tin không cần thiết"
                 file={propertyDoc}
                 onChange={setPropertyDoc}
                 invalid={invalidField === 'll-property-doc'}

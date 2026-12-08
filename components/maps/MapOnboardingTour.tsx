@@ -378,8 +378,8 @@ export function buildMapTourSteps({ isMobile, isLoggedIn }: { isMobile: boolean;
           <Bullets
             items={[
               <><b>Bộ lọc</b>: khu vực, giá, diện tích, loại phòng, tiện nghi.</>,
-              <><b>Tìm trọ</b>: lưu tiêu chí, nhận email khi có phòng mới.</>,
-              <><b>Yêu thích</b>, <b>Tiện ích xung quanh</b> (trường, chợ, bệnh viện…).</>,
+              <><b>Tìm trọ &amp; dịch vụ</b>: lưu tiêu chí nhận email khi có phòng mới, hoặc tìm dịch vụ (sửa chữa, chuyển trọ…).</>,
+              <><b>Yêu thích</b>: xem lại các tin đã lưu.</>,
               <><b>Công cụ</b>: ghim điểm tìm theo bán kính, vẽ vùng, đo khoảng cách.</>,
               isLoggedIn ? <><b>Tài khoản</b> và thông báo của bạn.</> : <><b>Đăng nhập</b> để lưu yêu thích và nhận thông báo.</>,
             ]}
@@ -435,19 +435,13 @@ export function buildMapTourSteps({ isMobile, isLoggedIn }: { isMobile: boolean;
       ),
     },
     {
-      id: 'utilities',
-      target: 'rail-utilities',
-      title: 'Tiện ích xung quanh',
-      body: 'Hiện trường học, chợ, siêu thị, bệnh viện, công viên… quanh khu trọ để đánh giá độ tiện lợi.',
-    },
-    {
       id: 'search-alert',
       target: 'rail-search-alert',
-      title: 'Tìm trọ — nhận phòng mới qua email',
+      title: 'Tìm trọ & dịch vụ',
       body: (
         <>
           Lưu tiêu chí (khu vực hoặc bán kính, giá, tiện nghi). Khi có tin <b>mới đăng</b> phù hợp, hệ thống gửi thông báo và email
-          cho bạn.{isLoggedIn ? '' : ' Cần đăng nhập để sử dụng.'}
+          cho bạn{isLoggedIn ? '' : ' (cần đăng nhập)'}. Thẻ <b>Tìm dịch vụ</b> giúp tìm đối tác sửa chữa, chuyển trọ, lắp đặt… theo xã/phường.
         </>
       ),
     },

@@ -7,10 +7,12 @@ import {
   type UserListing,
 } from '@/lib/user-listings';
 import { formatAvailableFromLabel, formatListingDate, formatVnd } from '@/lib/sample-room-listings';
-import { deleteUserListingAndRedirectAction } from '@/app/actions/user-listings.actions';
+import { DeleteListingDetailForm } from '@/components/dashboard/listings/DeleteListingDetailForm';
 import { youtubeEmbedUrl } from '@/lib/listing-media';
 import { ListingZonesManager } from '@/components/dashboard/listings/ListingZonesManager';
 import { ListingContentAssistant } from '@/components/dashboard/listings/ListingContentAssistant';
+import { ListingLocationVerifySection } from '@/components/dashboard/listings/ListingLocationVerifySection';
+import { VerifiedLocationBadge } from '@/components/listings/VerifiedLocationBadge';
 import Image from 'next/image';
 import Link from 'next/link';
 import { depositSummary, rentalTermRows } from '@/lib/rental-terms';
@@ -38,6 +40,11 @@ export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
           <p className="mt-1 text-sm text-slate-600">
             {listing.address} · {listing.area} m² · {formatVnd(listing.price)}/tháng
           </p>
+          {listing.locationVerified ? (
+            <div className="mt-2">
+              <VerifiedLocationBadge verifiedAt={listing.locationVerifiedAt} />
+            </div>
+          ) : null}
           {specialAmenities.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {specialAmenities.map((item) => (
@@ -246,6 +253,11 @@ export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
             </Link>
           </section>
 
+          <ListingLocationVerifySection
+            listingId={listing.id}
+            target={Number.isFinite(listing.lat) && Number.isFinite(listing.lng) ? { lat: listing.lat, lng: listing.lng } : null}
+          />
+
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Liên hệ</h2>
             <p className="mt-2 text-sm font-medium text-slate-900">{listing.contactName}</p>
@@ -259,15 +271,7 @@ export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
             >
               Chỉnh sửa tin
             </Link>
-            <form action={deleteUserListingAndRedirectAction}>
-              <input type="hidden" name="id" value={listing.id} />
-              <button
-                type="submit"
-                className="w-full rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100"
-              >
-                Xóa tin đăng
-              </button>
-            </form>
+            <DeleteListingDetailForm id={listing.id} title={listing.title} />
           </div>
         </aside>
       </div>

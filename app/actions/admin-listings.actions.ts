@@ -9,7 +9,7 @@ import {
   type NestListing,
   type NestListingsPage,
 } from '@/lib/nest-listings-map';
-import type { UserListing, UserListingStatus } from '@/lib/user-listings';
+import { LISTING_DELETED_FILTER, type UserListing, type UserListingStatus } from '@/lib/user-listings';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
@@ -19,6 +19,9 @@ export type AdminListingFormState = {
 };
 
 export type AdminListingRow = UserListing & {
+  /** Chủ tin đã xoá (xoá mềm) — tin ẩn với người dùng, dữ liệu giữ cho thống kê */
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   code?: string;
   slug?: string;
   isActive?: boolean;
@@ -86,15 +89,29 @@ export type AdminListingPoster = {
   listingAutoApprove?: { enabled: boolean; grantedAt: string | null; note: string | null } | null;
 };
 
-export type AdminListingTodayStats = {
-  date: string;
-  timezone: string;
+/** Tổng toàn bộ tin theo trạng thái (không gồm tin đã xoá) + số tin người dùng đã xoá */
+export type AdminListingTotals = {
   all: number;
   pending: number;
   approved: number;
   draft: number;
   rejected: number;
   expired: number;
+  deleted: number;
+};
+
+export type AdminListingTodayStats = {
+  date: string;
+  timezone: string;
+  /** Tin tạo trong ngày */
+  all: number;
+  pending: number;
+  approved: number;
+  draft: number;
+  rejected: number;
+  expired: number;
+  /** Tổng toàn bộ — undefined nếu API cũ chưa trả */
+  totals?: AdminListingTotals;
 };
 
 export type AdminListingReport = {
@@ -358,6 +375,8 @@ function mapAdminListing(row: NestListing): AdminListingRow {
     studentsOnly: props?.studentsOnly ?? null,
     allowsWorkers: props?.allowsWorkers ?? null,
     videoUrl: props?.videoUrl ? String(props.videoUrl).trim() : null,
+    deletedAt: row.deletedAt ? new Date(row.deletedAt).toISOString() : null,
+    deletedBy: row.deletedBy != null ? String(row.deletedBy) : null,
   };
 }
 
@@ -375,9 +394,13 @@ export async function getAdminListingsAction(
     limit: String(limit),
   });
 
-  if (query.status?.trim()) {
-    const status = query.status.trim();
-    qs.set('status', status === 'active' ? 'approved' : status);
+  // Tin người dùng đã xoá (xoá mềm): mặc định ẩn ở mọi tab; chỉ tab riêng "deleted" mới liệt kê
+  const status = query.status?.trim() ?? '';
+  if (status === LISTING_DELETED_FILTER) {
+    qs.set('deleted', 'only');
+  } else {
+    if (status) qs.set('status', status === 'active' ? 'approved' : status);
+    qs.set('deleted', 'exclude');
   }
   if (query.userId && Number.isFinite(query.userId) && query.userId > 0) {
     qs.set('userId', String(query.userId));
@@ -473,6 +496,17 @@ export async function getAdminListingTodayStatsAction(
       draft: Number(data.draft) || 0,
       rejected: Number(data.rejected) || 0,
       expired: Number(data.expired) || 0,
+      totals: data.totals
+        ? {
+            all: Number(data.totals.all) || 0,
+            pending: Number(data.totals.pending) || 0,
+            approved: Number(data.totals.approved) || 0,
+            draft: Number(data.totals.draft) || 0,
+            rejected: Number(data.totals.rejected) || 0,
+            expired: Number(data.totals.expired) || 0,
+            deleted: Number(data.totals.deleted) || 0,
+          }
+        : undefined,
     },
     error: null,
   };
@@ -801,6 +835,19 @@ export async function rejectAdminListingAction(
   return { error: null, message: `Đã từ chối tin #${id}.` };
 }
 
+/** Khôi phục tin người dùng đã xoá — tin về dạng tạm ẩn (Inactive), admin bật lại nếu cần */
+export async function restoreAdminListingAction(
+  formData: FormData,
+): Promise<AdminListingFormState> {
+  const id = asTrimmed(formData, 'id');
+  if (!id) return { error: 'Thiếu mã tin đăng.', message: null };
+  const result = await apiJson(`/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+  if (!result.ok) return { error: result.error, message: null };
+  revalidateAdminListingPaths(id);
+  return { error: null, message: `Đã khôi phục tin #${id} (đang tạm ẩn — bật Active để hiển thị lại).` };
+}
+
+/** Xoá VĨNH VIỄN (cascade lượt xem / lưu / báo cáo…) — chỉ admin */
 export async function deleteAdminListingAction(
   formData: FormData,
 ): Promise<AdminListingFormState> {
@@ -809,7 +856,7 @@ export async function deleteAdminListingAction(
   const result = await apiJson(`/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (!result.ok) return { error: result.error, message: null };
   revalidateAdminListingPaths(id);
-  return { error: null, message: `Đã xóa tin #${id}.` };
+  return { error: null, message: `Đã xóa vĩnh viễn tin #${id}.` };
 }
 
 export async function setAdminListingStatusAction(

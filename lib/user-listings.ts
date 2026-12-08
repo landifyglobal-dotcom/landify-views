@@ -36,6 +36,8 @@ export type UserListing = SampleRoomListing & {
   street?: string;
   /** Số nhà (phục vụ chỉnh sửa) */
   houseNumber?: string;
+  /** Mã / số phòng — phân biệt các phòng cùng địa chỉ (chống xoá tin đăng lại) */
+  roomCode?: string;
   /** Tin nghi ngờ: lựa chọn địa chỉ lệch vị trí ghim */
   locationMismatch?: boolean;
   locationMismatchDetail?: {
@@ -58,6 +60,13 @@ export type UserListing = SampleRoomListing & {
   sourceUrl?: string | null;
   scrapedAt?: string | null;
 };
+
+/**
+ * Câu xác nhận khi chủ tin xoá tin. Xoá phía người dùng là xoá mềm: tin gỡ khỏi trang + danh sách của họ,
+ * dữ liệu giữ lại cho thống kê; khôi phục / xoá vĩnh viễn do quản trị viên.
+ */
+/** Bộ lọc quản trị: tin chủ tin đã xoá (xoá mềm) — `?status=deleted` trên /admin/listings */
+export const LISTING_DELETED_FILTER = 'deleted';
 
 export const USER_LISTING_STATUS_LABEL: Record<UserListingStatus, string> = {
   pending: 'Chờ duyệt',
@@ -574,6 +583,25 @@ function formatRelativePosted(posted: Date, now: Date): string {
   return `Đăng ${Math.floor(months / 12)} năm trước`;
 }
 
+/** "Cập nhật hôm nay / N ngày trước…" — mốc mới nhất trong ngày đăng, ngày làm mới/gia hạn và lần sửa gần nhất. */
+export function formatListingUpdatedAgo(
+  listing: { postedAt?: string | null; refreshedAt?: string | null; updatedAt?: string | null },
+  now = new Date(),
+): string {
+  const days = [listing.postedAt, listing.refreshedAt, listing.updatedAt]
+    .map((v) => parseListingDay(v))
+    .filter((d): d is Date => d !== null);
+  if (days.length === 0) return '';
+  const latest = Math.max(...days.map((d) => d.getTime()));
+  const diff = Math.floor((startOfLocalDay(now).getTime() - latest) / 86_400_000);
+  if (diff <= 0) return 'Cập nhật hôm nay';
+  if (diff === 1) return 'Cập nhật 1 ngày trước';
+  if (diff < 30) return `Cập nhật ${diff} ngày trước`;
+  const months = Math.floor(diff / 30);
+  if (months < 12) return `Cập nhật ${months} tháng trước`;
+  return `Cập nhật ${Math.floor(months / 12)} năm trước`;
+}
+
 /** Nhãn gần tiêu đề: hết hạn hoặc số ngày đã đăng. */
 export function formatListingTitleTiming(
   listing: { postedAt?: string; expiresAt?: string },
@@ -633,9 +661,8 @@ export const LISTING_VALIDITY_META: Record<
 
 export function posterTypeLabel(type: RoomListingPosterType | string) {
   if (type === 'moi_gioi') return 'Môi giới';
-  if (type === 'dang_thue') return 'Đang thuê';
-  if (type === 'khach') return 'Khách lẻ';
-  return 'Chủ nhà';
+  if (type === 'chu_nha') return 'Chủ nhà';
+  return 'Khách lẻ';
 }
 
 /** Tách số nhà / tên đường từ địa chỉ đã ghép (khi chưa lưu riêng). */

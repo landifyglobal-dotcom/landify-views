@@ -8,7 +8,8 @@ import { ReportListingButton } from '@/components/listings/ReportListingButton';
 import { buildListingPublicPath } from '@/lib/listing-slug';
 import { baseListingId, vacancyLabel } from '@/lib/listing-zones';
 import { depositSummary } from '@/lib/rental-terms';
-import { formatVnd, POSTER_TYPE_LABEL, type SampleRoomListing } from '@/lib/sample-room-listings';
+import { posterBadge } from '@/lib/poster-badge';
+import { formatVnd, type SampleRoomListing } from '@/lib/sample-room-listings';
 import {
   formatListingTitleTiming,
   getListingValidityKind,
@@ -21,6 +22,7 @@ import {
   SPECIAL_AMENITY_PASS,
   SPECIAL_AMENITY_SHARED,
 } from '@/lib/user-listings';
+import { VerifiedLocationBadge } from '@/components/listings/VerifiedLocationBadge';
 
 function HeartIcon({ filled = false, className }: { filled?: boolean; className?: string }) {
   return (
@@ -127,6 +129,7 @@ export function ListingBrowseCard({
   specialLabelSet,
   onToggleFavorite,
   onOpen,
+  hidePosterBadge = false,
 }: {
   listing: SampleRoomListing;
   isFavorite: boolean;
@@ -135,6 +138,8 @@ export function ListingBrowseCard({
   specialLabelSet?: Set<string>;
   onToggleFavorite: () => void;
   onOpen?: () => void;
+  /** Ẩn nhãn người đăng (Môi giới / Chủ nhà / Khách lẻ) — dùng trên trang hồ sơ của chính người đăng */
+  hidePosterBadge?: boolean;
 }) {
   const imageCount = listing.images.filter((src) => src?.trim()).length;
   const basePath = buildListingPublicPath({
@@ -221,15 +226,27 @@ export function ListingBrowseCard({
               Video
             </span>
           ) : null}
-          {listing.verifiedBroker ? (
-            <span className="rounded-full bg-landifi-yellow px-2 py-0.5 text-[10px] font-bold text-landifi-ink">
-              Môi giới xác minh
-            </span>
-          ) : (
-            <span className="rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
-              {POSTER_TYPE_LABEL[listing.posterType]}
-            </span>
-          )}
+          {listing.locationVerified ? (
+            <VerifiedLocationBadge verifiedAt={listing.locationVerifiedAt} size="xs" tone="overlay" />
+          ) : null}
+          {hidePosterBadge ? null : (() => {
+            const badge = posterBadge(listing);
+            return badge.kind === 'broker' || badge.kind === 'brokerPro' ? (
+              <span
+                title={badge.title}
+                className="rounded-full bg-landifi-yellow px-2 py-0.5 text-[10px] font-bold text-landifi-ink"
+              >
+                {badge.label}
+              </span>
+            ) : (
+              <span
+                title={badge.title}
+                className="rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur"
+              >
+                {badge.label}
+              </span>
+            );
+          })()}
         </div>
         <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
           <p className="text-lg font-bold tabular-nums text-white drop-shadow">

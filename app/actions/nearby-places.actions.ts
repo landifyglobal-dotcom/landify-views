@@ -1,8 +1,13 @@
 'use server';
+import { unstable_cache } from 'next/cache';
 import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { getNestApiBaseUrl } from '@/lib/nest-api';
-import type { MapNearbyPlace } from '@/lib/map-nearby-places';
+import {
+  MAP_NEARBY_PLACES_CACHE_TAG,
+  MAP_NEARBY_PLACES_REVALIDATE_SEC,
+  type MapNearbyPlace,
+} from '@/lib/map-nearby-places';
 
 const API = `${getNestApiBaseUrl()}/nearby-places`;
 
@@ -41,61 +46,54 @@ function toMapPlace(row: NestNearbyPlace): MapNearbyPlace | null {
   const name = String(row.name || '').trim();
   if (!name) return null;
 
+  // Chỉ trường bản đồ dùng; toạ độ 6 chữ số thập phân (~10 cm) — payload trang /maps gọn hơn
   return {
     id: String(row.id ?? `${lat},${lng},${name}`),
     name,
     kind: String(row.category?.name || 'Tiện ích').trim() || 'Tiện ích',
-    lat,
-    lng,
-    address: row.address ? String(row.address).trim() : null,
+    lat: Math.round(lat * 1e6) / 1e6,
+    lng: Math.round(lng * 1e6) / 1e6,
   };
 }
 
+async function fetchMapPlacesPage(page: number, pageSize: number): Promise<NestNearbyPlacesPage> {
+  const qs = new URLSearchParams({ page: String(page), limit: String(pageSize) });
+  const res = await nestFetch(`${API}?${qs}`, { cache: 'no-store' });
+  // Lỗi → throw để unstable_cache KHÔNG lưu danh sách rỗng / thiếu trang
+  if (!res.ok) throw new Error(`nearby-places page ${page}: HTTP ${res.status}`);
+  return (await res.json()) as NestNearbyPlacesPage;
+}
+
+const toMapPlaces = (page: NestNearbyPlacesPage) =>
+  (page.items || []).map(toMapPlace).filter((item): item is MapNearbyPlace => item != null);
+
 /**
- * Tải địa điểm tiện ích (nearby-places) cho bản đồ.
- * Nest @Max(100)/trang — gom nhiều trang, mặc định tối đa 2000.
+ * Gom mọi trang tiện ích (Nest @Max(100)/trang) — cache phía server MAP_NEARBY_PLACES_REVALIDATE_SEC giây
+ * (khoá theo maxItems), xoá cache ngay khi admin sửa tiện ích (revalidateTag). Mở /maps không còn gọi
+ * lại cả chục trang API mỗi lần.
  */
-export async function getPublicNearbyPlacesForMap(opts?: {
-  maxItems?: number;
-}): Promise<MapNearbyPlace[]> {
-  const maxItems = Math.min(2000, Math.max(1, opts?.maxItems ?? 2000));
-  const pageSize = 100;
-
-  try {
-    const firstQs = new URLSearchParams({
-      page: '1',
-      limit: String(pageSize),
-    });
-    const firstRes = await nestFetch(`${API}?${firstQs}`, { cache: 'no-store' });
-    if (!firstRes.ok) return [];
-
-    const first = (await firstRes.json()) as NestNearbyPlacesPage;
-    const firstItems = (first.items || [])
-      .map(toMapPlace)
-      .filter((item): item is MapNearbyPlace => item != null);
-
+const loadMapPlacesCached = unstable_cache(
+  async (maxItems: number): Promise<MapNearbyPlace[]> => {
+    const pageSize = 100;
+    const first = await fetchMapPlacesPage(1, pageSize);
     const totalPages = Math.max(1, Number(first.totalPages) || 1);
     const pagesNeeded = Math.min(totalPages, Math.ceil(maxItems / pageSize));
-    if (pagesNeeded <= 1) return firstItems.slice(0, maxItems);
-
-    const restPages = Array.from({ length: pagesNeeded - 1 }, (_, i) => i + 2);
     const rest = await Promise.all(
-      restPages.map(async (page) => {
-        const qs = new URLSearchParams({
-          page: String(page),
-          limit: String(pageSize),
-        });
-        const res = await nestFetch(`${API}?${qs}`, { cache: 'no-store' });
-        if (!res.ok) return [] as MapNearbyPlace[];
-        const data = (await res.json()) as NestNearbyPlacesPage;
-        return (data.items || [])
-          .map(toMapPlace)
-          .filter((item): item is MapNearbyPlace => item != null);
-      }),
+      Array.from({ length: Math.max(0, pagesNeeded - 1) }, (_, i) => fetchMapPlacesPage(i + 2, pageSize)),
     );
+    return [first, ...rest].flatMap(toMapPlaces).slice(0, maxItems);
+  },
+  ['map-nearby-places-v1'],
+  { revalidate: MAP_NEARBY_PLACES_REVALIDATE_SEC, tags: [MAP_NEARBY_PLACES_CACHE_TAG] },
+);
 
-    return firstItems.concat(...rest).slice(0, maxItems);
-  } catch {
+/** Địa điểm tiện ích (nearby-places) cho bản đồ — mặc định tối đa 2000. Lỗi API → [] (không cache). */
+export async function getPublicNearbyPlacesForMap(opts?: { maxItems?: number }): Promise<MapNearbyPlace[]> {
+  const maxItems = Math.min(2000, Math.max(1, opts?.maxItems ?? 2000));
+  try {
+    return await loadMapPlacesCached(maxItems);
+  } catch (err) {
+    console.error('[map] Tải tiện ích cho bản đồ thất bại', err);
     return [];
   }
 }

@@ -5,8 +5,14 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { logoutAndReturnAction } from '@/app/actions/auth.actions';
 import type { MapAccount, MapAccountModalSection } from '@/lib/map-account';
-import { MapAccountModal } from '@/components/maps/MapAccountModal';
+import dynamic from 'next/dynamic';
 import { listSearchAlertsAction } from '@/app/actions/search-alerts.actions';
+import {
+  getAppointmentsAction,
+  type AppointmentStatus,
+  type ListingAppointment,
+} from '@/app/actions/listing-appointments.actions';
+import { buildListingPublicPath } from '@/lib/listing-slug';
 import { describeSearchAlert, MAX_SEARCH_ALERTS, type SearchAlert } from '@/lib/search-alerts';
 import { POST_LISTING_PATH } from '@/lib/post-listing';
 import { EMERGENCY_MAP_PATH, PUBLIC_SERVICE_MAP_PATH } from '@/lib/support-contacts';
@@ -18,6 +24,19 @@ import {
 import { SEARCH_ALERT_ICON_PATH } from '@/components/icons/SearchAlertIcon';
 
 export type { MapAccount } from '@/lib/map-account';
+
+/**
+ * Modal tài khoản (hồ sơ, gói cước, nạp LAND, xác thực môi giới / chủ trọ, đổi mật khẩu…) kéo theo cả
+ * nhóm panel dashboard + form auth — chỉ tải khi người dùng mở, không nằm trong bundle ban đầu của /maps.
+ */
+const MapAccountModal = dynamic(() => import('@/components/maps/MapAccountModal').then((m) => m.MapAccountModal), {
+  loading: () => (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40" role="status">
+      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/40 border-t-white" aria-hidden />
+      <span className="sr-only">Đang tải…</span>
+    </div>
+  ),
+});
 
 /** Đường dẫn hiện tại (kèm query) — dùng làm `next` khi đăng nhập / đăng xuất. */
 function useReturnPath() {
@@ -254,6 +273,14 @@ const ICON = {
     <Svg className="h-4 w-4">
       <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" />
       <path d="M14 8l4 4-4 4M18 12H8" />
+    </Svg>
+  ),
+  share: (
+    <Svg className="h-4 w-4">
+      <circle cx="18" cy="5.5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="18.5" r="2.5" />
+      <path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1" />
     </Svg>
   ),
   plus: (
@@ -651,6 +678,45 @@ function StatTile({ label, value, accent = false }: { label: string; value: Reac
   );
 }
 
+/** Chia sẻ hồ sơ cá nhân của môi giới: hộp thoại chia sẻ của thiết bị, không có thì sao chép liên kết. */
+function ShareProfileButton({ path, name }: { path: string; name: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const share = async () => {
+    const url = `${window.location.origin}${path}`;
+    const title = `Môi giới ${name} | LANDIFI`;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (error) {
+        // Người dùng đóng hộp thoại chia sẻ → không sao chép thay
+        if ((error as { name?: string } | null)?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      window.prompt('Sao chép liên kết hồ sơ:', url);
+      return;
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => void share()}
+      title="Chia sẻ hồ sơ cá nhân của bạn"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-[#F59E0B] to-[#FBBF24] px-2.5 py-1 text-[11px] font-bold text-landifi-ink transition hover:brightness-105 [&_svg]:h-3 [&_svg]:w-3"
+    >
+      {ICON.share}
+      {copied ? 'Đã sao chép' : 'Chia sẻ'}
+    </button>
+  );
+}
+
 function MemberCard({ account, onOpenModal }: { account: MapAccount; onOpenModal: OpenModal }) {
   const expires = formatDate(account.packageExpiresAt);
   const packageLabel = account.packageName || (account.isFreePackage ? 'Miễn phí' : 'Gói');
@@ -681,16 +747,8 @@ function MemberCard({ account, onOpenModal }: { account: MapAccount; onOpenModal
             ) : null}
           </p>
         </div>
-        {account.canManageListings ? (
-          <button
-            type="button"
-            onClick={() => onOpenModal('billing')}
-            aria-haspopup="dialog"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-[#F59E0B] to-[#FBBF24] px-2.5 py-1 text-[11px] font-bold text-landifi-ink transition hover:brightness-105 [&_svg]:h-3 [&_svg]:w-3"
-          >
-            {ICON.plus}
-            Nạp
-          </button>
+        {account.isBroker && account.posterPagePath ? (
+          <ShareProfileButton path={account.posterPagePath} name={account.name} />
         ) : null}
       </div>
 
@@ -884,6 +942,182 @@ function SearchAlertsCard({ onOpen }: { onOpen: OpenSearchAlerts }) {
   );
 }
 
+const APPOINTMENT_STATUS: Record<AppointmentStatus, { label: string; tone: string }> = {
+  pending: { label: 'Chờ xác nhận', tone: 'bg-amber-50 text-amber-800' },
+  confirmed: { label: 'Đã xác nhận', tone: 'bg-emerald-50 text-emerald-800' },
+  rejected: { label: 'Đã từ chối', tone: 'bg-rose-50 text-rose-700' },
+  cancelled: { label: 'Đã hủy', tone: 'bg-slate-100 text-slate-500' },
+  expired: { label: 'Đã qua', tone: 'bg-slate-100 text-slate-500' },
+};
+
+const APPOINTMENT_PREVIEW = 4;
+
+function formatAppointmentWhen(iso: string) {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return date.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+  });
+}
+
+/** Lịch còn hiệu lực (chờ / đã xác nhận) lên trước, theo giờ hẹn gần nhất; còn lại xếp sau. */
+function sortAppointments(items: ListingAppointment[]) {
+  const live = (s: AppointmentStatus) => s === 'pending' || s === 'confirmed';
+  return [...items].sort((a, b) => {
+    const la = live(a.status) ? 0 : 1;
+    const lb = live(b.status) ? 0 : 1;
+    if (la !== lb) return la - lb;
+    const ta = new Date(a.scheduledAt).getTime();
+    const tb = new Date(b.scheduledAt).getTime();
+    return la === 0 ? ta - tb : tb - ta;
+  });
+}
+
+/** Khối "Lịch hẹn" trong panel tài khoản — lịch sắp tới + lối tắt sang trang quản lý lịch hẹn. */
+function AppointmentsCard({ canReceive }: { canReceive: boolean }) {
+  const [tab, setTab] = useState<'mine' | 'received'>(canReceive ? 'received' : 'mine');
+  const [data, setData] = useState<Record<'mine' | 'received', { items: ListingAppointment[]; total: number } | null>>({
+    mine: null,
+    received: null,
+  });
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    void getAppointmentsAction(tab)
+      .then((r) => {
+        if (cancelled) return;
+        if (r.error) setError(r.error);
+        setData((prev) => ({ ...prev, [tab]: { items: r.items, total: r.total } }));
+      })
+      .catch(() => {
+        if (!cancelled) setError('Không tải được lịch hẹn.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
+  const current = data[tab];
+  const items = current ? sortAppointments(current.items).slice(0, APPOINTMENT_PREVIEW) : [];
+  const pendingCount =
+    tab === 'received' && current ? current.items.filter((i) => i.status === 'pending').length : 0;
+  const manageHref = `/dashboard/lich-hen?tab=${tab}`;
+
+  return (
+    <section>
+      <div className="flex items-center justify-between px-1 pb-1">
+        <h3 className="text-[10px] font-bold tracking-[0.14em] text-slate-400 uppercase">Lịch hẹn xem phòng</h3>
+        <Link href={manageHref} className="text-[11px] font-semibold text-[#0F766E] hover:underline">
+          Quản lý ›
+        </Link>
+      </div>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        {canReceive ? (
+          <div className="flex gap-1 border-b border-slate-100 p-1.5">
+            {(
+              [
+                ['received', 'Khách đặt với tôi'],
+                ['mine', 'Lịch tôi đã đặt'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setTab(value)}
+                className={`flex-1 rounded-lg px-2 py-1 text-[11.5px] font-semibold transition ${
+                  tab === value ? 'bg-[#115E59] text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {current === null && !error ? (
+          <div className="space-y-1.5 p-3" aria-busy="true">
+            <span className="block h-3 w-2/3 animate-pulse rounded bg-slate-100" />
+            <span className="block h-3 w-1/2 animate-pulse rounded bg-slate-100" />
+          </div>
+        ) : error ? (
+          <p className="px-3 py-3 text-[12px] text-rose-600">{error}</p>
+        ) : items.length === 0 ? (
+          <div className="flex items-center gap-2.5 p-3">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#CCFBF1] text-[#0F766E] [&_svg]:h-[18px] [&_svg]:w-[18px]">
+              {ICON.calendar}
+            </span>
+            <span className="min-w-0 flex-1 text-[12px] leading-snug text-slate-500">
+              {tab === 'received'
+                ? 'Chưa có khách đặt lịch xem phòng trên tin của bạn.'
+                : 'Bạn chưa đặt lịch hẹn nào. Bấm "Đặt lịch xem phòng" trong chi tiết tin để đặt.'}
+            </span>
+          </div>
+        ) : (
+          <>
+            {pendingCount > 0 ? (
+              <p className="border-b border-slate-100 px-3 py-1.5 text-[11px] text-slate-500">
+                <b className="text-amber-700">{pendingCount}</b> lịch đang chờ bạn xác nhận
+              </p>
+            ) : null}
+            <ul className="divide-y divide-slate-100">
+              {items.map((item) => {
+                const meta = APPOINTMENT_STATUS[item.status] ?? APPOINTMENT_STATUS.expired;
+                const href = buildListingPublicPath({
+                  slug: item.listingSlug || undefined,
+                  code: item.listingCode || undefined,
+                  title: item.listingTitle || undefined,
+                  id: item.listingId,
+                });
+                return (
+                  <li key={item.id}>
+                    <Link href={href} className="block px-3 py-2 transition hover:bg-slate-50">
+                      <span className="flex items-start gap-2">
+                        <span className="line-clamp-1 min-w-0 flex-1 text-[12.5px] font-semibold text-slate-800">
+                          {item.listingTitle || `Tin #${item.listingId}`}
+                        </span>
+                        <span className={`shrink-0 rounded-md px-1.5 py-px text-[10.5px] font-semibold ${meta.tone}`}>
+                          {meta.label}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 block text-[11.5px] text-slate-600">
+                        <b className="tabular-nums">{formatAppointmentWhen(item.scheduledAt)}</b>
+                        {item.roomLabel ? ` · ${item.roomLabel}` : ''}
+                        {tab === 'received' ? ` · ${item.fullName}` : ''}
+                      </span>
+                      {tab === 'received' ? (
+                        <span className="block text-[11px] text-slate-400">
+                          {item.phone}
+                          {item.isGuest ? ' · Khách lẻ' : ''}
+                        </span>
+                      ) : item.listingAddress ? (
+                        <span className="block truncate text-[11px] text-slate-400">{item.listingAddress}</span>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            {current && current.total > items.length ? (
+              <Link
+                href={manageHref}
+                className="flex w-full items-center justify-center border-t border-slate-100 py-1.5 text-[11.5px] font-semibold text-[#0F766E] hover:bg-[#F0FDFA]"
+              >
+                Xem tất cả {current.total} lịch hẹn
+              </Link>
+            ) : null}
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Panel "Tài khoản" — hiển thị trong bảng bên của bản đồ (cùng chỗ danh sách / bộ lọc):
  * thẻ thành viên (ví LAND, gói, hạn mức) + lối tắt quản lý + quản trị + liên hệ + đăng xuất.
@@ -931,6 +1165,16 @@ export function MapAccountPanel({
             label: 'Tin đăng của tôi',
             short: 'Tin của tôi',
           },
+          ...(account.posterPagePath
+            ? [
+                {
+                  href: account.posterPagePath,
+                  icon: ICON.idCard,
+                  label: 'Trang tin của tôi',
+                  short: 'Trang tin',
+                },
+              ]
+            : []),
           {
             href: '/dashboard/lich-hen',
             icon: ICON.calendar,
@@ -1025,8 +1269,8 @@ export function MapAccountPanel({
     {
       href: PUBLIC_SERVICE_MAP_PATH,
       icon: ICON.landmark,
-      label: 'Bản đồ dịch vụ công',
-      short: 'Dịch vụ công',
+      label: 'Bản đồ hành chính TP. Cần Thơ',
+      short: 'Hành chính',
     },
     {
       href: EMERGENCY_MAP_PATH,
@@ -1103,6 +1347,7 @@ export function MapAccountPanel({
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 pt-3 pb-4">
         {account ? <MemberCard account={account} onOpenModal={setModal} /> : <GuestCard />}
+        {account ? <AppointmentsCard canReceive={canManageListings} /> : null}
         {account && onOpenSearchAlerts ? <SearchAlertsCard onOpen={onOpenSearchAlerts} /> : null}
         {!account && onOpenSearchAlerts ? (
           <button
@@ -1123,7 +1368,7 @@ export function MapAccountPanel({
           </button>
         ) : null}
         <MenuGrid title="Quản lý tin đăng" items={manageItems} />
-        <MenuGrid title="Phục vụ công" items={publicServiceItems} />
+        <MenuGrid title="Dịch vụ tiện ích" items={publicServiceItems} />
         <MenuList title="Tài khoản" items={accountItems} onOpenModal={setModal} />
         <MenuList title="Quản trị" items={adminItems} tone="admin" />
         <MenuGrid title="Liên hệ" items={contactItems} />

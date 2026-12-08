@@ -62,6 +62,7 @@ export const LIVE_EVENTS = new Set([
   'VIOLATION_HIDDEN_FEE',
   'VIOLATION_GHOST_LISTING',
   'VIOLATION_IMPERSONATION',
+  'VIOLATION_REPOST_ABUSE',
 ]);
 
 /** Nhãn cho mã chỉ xuất hiện trong lịch sử (không nằm trong bảng điểm) */

@@ -30,7 +30,7 @@ export default async function RoleVerificationPage({ searchParams }: { searchPar
         : 'chu-nha';
 
   const tabs: Array<{ key: Tab; label: string; hint: string }> = [
-    { key: 'chu-nha', label: 'Chủ nhà', hint: 'CCCD + giấy tờ nhà (tuỳ chọn)' },
+    { key: 'chu-nha', label: 'Chủ nhà', hint: 'CCCD + giấy tờ đất / giấy chứng nhận kinh doanh' },
     { key: 'moi-gioi', label: 'Môi giới', hint: 'CCCD, chứng chỉ hành nghề (nâng cao)' },
   ];
 

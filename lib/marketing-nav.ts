@@ -10,7 +10,13 @@ export type MarketingNavChild = {
   /** Nhãn ngắn cho ô bổ trợ (mặc định: label) */
   shortLabel?: string;
 };
-export type MarketingNavLink = { href: string; label: string; children?: readonly MarketingNavChild[] };
+export type MarketingNavLink = {
+  href: string;
+  label: string;
+  children?: readonly MarketingNavChild[];
+  /** 'map' (mặc định): mục chính nổi bật + ô bổ trợ; 'list': các mục ngang hàng, xếp thành danh sách */
+  menu?: 'map' | 'list';
+};
 
 /** /maps mở sẵn lớp + panel Tiện ích (trường học, bệnh viện, chợ…) */
 export const UTILITIES_MAP_PATH = '/maps?lop=tien-ich';
@@ -47,11 +53,28 @@ export const MAP_NAV_CHILDREN: readonly MarketingNavChild[] = [
   },
 ] as const;
 
+/** Menu thả xuống "Dịch vụ": dịch vụ tiện ích cho người thuê + danh bạ môi giới */
+export const SERVICE_NAV_CHILDREN: readonly MarketingNavChild[] = [
+  {
+    href: '/dich-vu',
+    label: 'Dịch vụ tiện ích',
+    description: 'Vận chuyển, sửa chữa, lắp đặt quanh khu trọ',
+    icon: '🛠️',
+  },
+  {
+    href: '/moi-gioi',
+    label: 'Hồ sơ môi giới',
+    description: 'Môi giới đã xác thực tại Cần Thơ',
+    icon: '🪪',
+  },
+] as const;
+
 /** Menu điều hướng cố định cho các trang marketing công khai. */
 export const MARKETING_NAV_LINKS: readonly MarketingNavLink[] = [
   { href: '/', label: 'Về Landify' },
   { href: '/maps', label: 'Bản đồ', children: MAP_NAV_CHILDREN },
   { href: '/tin-dang-tro', label: 'Tin đăng' },
+  { href: '/dich-vu', label: 'Dịch vụ', children: SERVICE_NAV_CHILDREN, menu: 'list' },
   { href: '/tin-tuc', label: 'Tin Tức' },
   { href: '/ho-tro', label: 'Hỗ trợ' },
 ] as const;

@@ -3,7 +3,8 @@ import { nestFetch } from '@/lib/server/nest-fetch';
 
 import { clearAccessToken, getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { MAP_NEARBY_PLACES_CACHE_TAG } from '@/lib/map-nearby-places';
 import { redirect } from 'next/navigation';
 
 const API_BASE_URL = getNestApiBaseUrl();
@@ -243,6 +244,7 @@ export async function createPlaceCategoryAction(
       return { error: await parseErrorMessage(response, 'Không thể tạo loại địa điểm.'), message: null };
     }
     revalidatePath('/admin/nearby-places');
+    revalidateTag(MAP_NEARBY_PLACES_CACHE_TAG);
     return { error: null, message: 'Đã tạo loại địa điểm.' };
   } catch {
     return { error: 'Không thể tạo loại địa điểm.', message: null };
@@ -274,6 +276,7 @@ export async function updatePlaceCategoryAction(
       return { error: await parseErrorMessage(response, 'Không thể cập nhật loại.'), message: null };
     }
     revalidatePath('/admin/nearby-places');
+    revalidateTag(MAP_NEARBY_PLACES_CACHE_TAG);
     return { error: null, message: 'Đã cập nhật loại địa điểm.' };
   } catch {
     return { error: 'Không thể cập nhật loại địa điểm.', message: null };
@@ -297,6 +300,7 @@ export async function deletePlaceCategoryAction(formData: FormData) {
     // ignore
   }
   revalidatePath('/admin/nearby-places');
+  revalidateTag(MAP_NEARBY_PLACES_CACHE_TAG);
 }
 
 export async function createNearbyPlaceAction(
@@ -336,6 +340,7 @@ export async function createNearbyPlaceAction(
       return { error: await parseErrorMessage(response, 'Không thể tạo địa điểm.'), message: null };
     }
     revalidatePath('/admin/nearby-places');
+    revalidateTag(MAP_NEARBY_PLACES_CACHE_TAG);
     return { error: null, message: 'Đã tạo địa điểm lân cận.' };
   } catch {
     return { error: 'Không thể tạo địa điểm lân cận.', message: null };
@@ -359,6 +364,7 @@ export async function deleteNearbyPlaceAction(formData: FormData) {
     // ignore
   }
   revalidatePath('/admin/nearby-places');
+  revalidateTag(MAP_NEARBY_PLACES_CACHE_TAG);
 }
 
 export async function previewOsmGeojsonImportAction(
@@ -440,6 +446,7 @@ export async function importOsmGeojsonAction(
     }
     const result = (await response.json()) as OsmImportResult;
     revalidatePath('/admin/nearby-places');
+    revalidateTag(MAP_NEARBY_PLACES_CACHE_TAG);
     return {
       error: null,
       message:

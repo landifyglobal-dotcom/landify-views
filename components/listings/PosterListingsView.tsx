@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useListingFavorites } from '@/lib/use-listing-favorites';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -31,7 +32,6 @@ const RoomListingsMap = dynamic(
   },
 );
 
-const FAVORITES_STORAGE_KEY = 'landifi-map-favorites';
 
 function initialsFromName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -56,7 +56,7 @@ export function PosterListingsView({
   listings,
   total,
   isLoggedIn = false,
-  utilities = [],
+  utilities,
   amenityFilterGroups,
   specialAmenityLabels,
 }: {
@@ -81,44 +81,18 @@ export function PosterListingsView({
   const mapListings = listings.filter(
     (item) => Number.isFinite(item.lat) && Number.isFinite(item.lng),
   );
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const [favoritesReady, setFavoritesReady] = useState(false);
 
   const specialLabelSet = useMemo(
     () => new Set(specialAmenityLabels ?? SPECIAL_AMENITIES),
     [specialAmenityLabels],
   );
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          setFavoriteIds(parsed.filter((id) => typeof id === 'string'));
-        }
-      }
-    } catch {
-      // ignore
-    } finally {
-      setFavoritesReady(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!favoritesReady) return;
-    try {
-      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteIds));
-    } catch {
-      // ignore
-    }
-  }, [favoriteIds, favoritesReady]);
-
+  // Lưu tin gắn với tài khoản (qua Nest → tính "lượt quan tâm"); khách bấm lưu sẽ được chuyển tới đăng nhập
+  const { favoriteIds, toggleFavorite: toggleFavoriteRaw } =
+    useListingFavorites(isLoggedIn);
   const toggleFavorite = useCallback((listingId: string) => {
-    setFavoriteIds((prev) =>
-      prev.includes(listingId) ? prev.filter((id) => id !== listingId) : [...prev, listingId],
-    );
-  }, []);
+    toggleFavoriteRaw(listingId);
+  }, [toggleFavoriteRaw]);
 
   if (view === 'map') {
     if (!mapListings.length) {

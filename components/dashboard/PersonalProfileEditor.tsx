@@ -99,7 +99,11 @@ export function PersonalProfileEditor({
     return rest;
   });
   const [exists, setExists] = useState(initial.exists);
-  const [address, setAddress] = useState<AddressValue>(initialAddress);
+  // Địa chỉ chi tiết = Văn phòng giao dịch (một ô duy nhất); hồ sơ cũ chỉ có văn phòng thì lấy làm giá trị ban đầu
+  const [address, setAddress] = useState<AddressValue>(() => ({
+    ...initialAddress,
+    addressDetail: initialAddress.addressDetail || initial.profile.officeAddress || '',
+  }));
   const [savedAddress, setSavedAddress] = useState<AddressValue>(initialAddress);
   // Giới thiệu lưu ở tài khoản (account.bio) — sửa tại đây
   const [bio, setBio] = useState(account.bio ?? '');
@@ -151,9 +155,10 @@ export function PersonalProfileEditor({
       email: form.showEmail ? account.email : null,
       headline: form.headline.trim(),
       serviceArea: form.serviceArea.trim() || [areaNames.ward, areaNames.province].filter(Boolean).join(', '),
+      serviceWardIds: form.serviceWardIds,
       yearsExperience: form.yearsExperience,
       zaloPhone: form.zaloPhone.trim() || (form.showPhone ? account.phone ?? '' : ''),
-      officeAddress: form.officeAddress.trim(),
+      officeAddress: address.addressDetail.trim(),
       workingHours: form.workingHours.trim(),
       commitment: form.commitment.trim(),
       themeColor: form.themeColor,
@@ -197,6 +202,7 @@ export function PersonalProfileEditor({
   const save = (overrides?: Partial<PersonalProfileInput>) => {
     setError(null);
     const next = { ...form, ...overrides };
+    next.officeAddress = address.addressDetail.trim();
     startTransition(async () => {
       // Địa chỉ lưu vào tài khoản — chỉ gửi khi có thay đổi
       const addressChanged =
@@ -364,48 +370,50 @@ export function PersonalProfileEditor({
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4">
           <Card title="Giới thiệu" desc="Hiển thị ở phần đầu trang hồ sơ.">
-            <div className="grid gap-3 md:grid-cols-2">
-              <Field label="Chức danh">
-                <input
-                  value={form.headline}
-                  maxLength={150}
-                  onChange={(e) => set('headline', e.target.value)}
-                  placeholder="VD: Chuyên viên tư vấn bất động sản"
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Khu vực hoạt động" hint="Để trống = dùng Tỉnh / Phường ở mục Địa chỉ bên dưới.">
-                <input
-                  value={form.serviceArea}
-                  maxLength={255}
-                  onChange={(e) => set('serviceArea', e.target.value)}
-                  placeholder="VD: Ninh Kiều, Cái Răng — Cần Thơ"
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Số năm làm việc" hint="Hiện thành thẻ số liệu; để trống để ẩn.">
-                <input
-                  type="number"
-                  min={0}
-                  max={80}
-                  value={form.yearsExperience ?? ''}
-                  onChange={(e) => set('yearsExperience', numberOrNull(e.target.value))}
-                  placeholder="VD: 6"
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Cam kết dịch vụ" hint="Dòng nổi trên ảnh chân dung.">
-                <input
-                  value={form.commitment}
-                  maxLength={200}
-                  onChange={(e) => set('commitment', e.target.value)}
-                  placeholder="VD: Hỗ trợ xem phòng & hợp đồng minh bạch"
-                  className={inputClass}
-                />
-              </Field>
+            <div className="grid gap-3 md:grid-cols-6">
+              <div className="md:col-span-4">
+                <Field label="Chức danh">
+                  <input
+                    value={form.headline}
+                    maxLength={150}
+                    onChange={(e) => set('headline', e.target.value)}
+                    placeholder="VD: Chuyên viên tư vấn bất động sản"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
               <div className="md:col-span-2">
+                <Field label="Số năm làm việc" hint="Hiện thành thẻ số liệu; để trống để ẩn.">
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min={0}
+                      max={80}
+                      value={form.yearsExperience ?? ''}
+                      onChange={(e) => set('yearsExperience', numberOrNull(e.target.value))}
+                      placeholder="VD: 6"
+                      className={cn(inputClass, 'pr-12')}
+                    />
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">
+                      năm
+                    </span>
+                  </div>
+                </Field>
+              </div>
+              <div className="md:col-span-6">
+                <Field label="Cam kết dịch vụ" hint="Dòng nổi trên ảnh chân dung.">
+                  <input
+                    value={form.commitment}
+                    maxLength={200}
+                    onChange={(e) => set('commitment', e.target.value)}
+                    placeholder="VD: Hỗ trợ xem phòng & hợp đồng minh bạch"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <div className="md:col-span-6">
                 <label htmlFor="pp-bio" className={labelClass}>
-                  Giới thiệu bản thân
+                  Giới thiệu bản thân (Đoạn văn ngắn 500 ký tự)
                 </label>
                 <div className="relative">
                   <textarea
@@ -429,14 +437,19 @@ export function PersonalProfileEditor({
           </Card>
 
           <Card
-            title="Địa chỉ"
-            desc="Tỉnh/Thành phố → Phường/Xã (địa giới mới 2 cấp). Tỉnh/Phường hiện làm khu vực hoạt động khi chưa nhập riêng; địa chỉ chi tiết không hiển thị công khai."
+            title="Địa chỉ & liên hệ"
+            desc="Địa chỉ văn phòng giao dịch (địa giới mới 2 cấp) và cách khách liên hệ. Số điện thoại & email lấy từ tài khoản — bạn chọn có hiển thị hay không."
           >
-            <AddressFields value={address} onChange={setAddress} idPrefix="pp-address" onNamesChange={onAreaNames} />
-          </Card>
-
-          <Card title="Liên hệ" desc="Số điện thoại & email lấy từ tài khoản — bạn chọn có hiển thị hay không.">
-            <div className="grid gap-3 md:grid-cols-2">
+            <AddressFields
+              value={address}
+              onChange={setAddress}
+              idPrefix="pp-address"
+              onNamesChange={onAreaNames}
+              detailLabel="Địa chỉ chi tiết · Văn phòng giao dịch"
+              detailPlaceholder="VD: 128 Đường 3/2 (số nhà, đường, hẻm…)"
+              detailHint="Hiển thị trên hồ sơ công khai ở mục Văn phòng giao dịch."
+            />
+            <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-2">
               <Field label="Số Zalo" hint="Để trống = dùng số điện thoại tài khoản (nếu bật hiển thị).">
                 <input
                   value={form.zaloPhone}
@@ -456,17 +469,6 @@ export function PersonalProfileEditor({
                   className={inputClass}
                 />
               </Field>
-              <div className="md:col-span-2">
-                <Field label="Văn phòng giao dịch">
-                  <input
-                    value={form.officeAddress}
-                    maxLength={255}
-                    onChange={(e) => set('officeAddress', e.target.value)}
-                    placeholder="VD: 128 Đường 3/2, P. Xuân Khánh, TP. Cần Thơ"
-                    className={inputClass}
-                  />
-                </Field>
-              </div>
               <div className="flex flex-wrap gap-5 md:col-span-2">
                 <Toggle
                   checked={form.showPhone}

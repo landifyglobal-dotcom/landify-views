@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server';
  *   targetRole ('moi_gioi' mặc định | 'chu_nha'), requestedLevel (1|2, chủ nhà luôn 1),
  *   idFullName, idNumber, idFront, idBack (file),
  *   Môi giới cấp 2: certificateNumber, certificateIssuedDate, certificateIssuedBy, certificate (file)
- *   Chủ nhà: propertyAddress, propertyDoc (file, không bắt buộc)
+ *   Chủ nhà: propertyAddress, propertyDoc (file giấy tờ đất / giấy chứng nhận kinh doanh, BẮT BUỘC)
  *   note
  * Ảnh lưu đĩa riêng (lib/server/private-storage.ts), rồi gửi khoá file sang Nest.
  * Route Handler thay cho server action vì ảnh chụp CCCD thường > 1MB.

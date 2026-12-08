@@ -9,7 +9,6 @@ import {
   getPublicListingsByUser,
   getPublicListingsForMap,
 } from '@/app/actions/user-listings.actions';
-import { getPublicNearbyPlacesForMap } from '@/app/actions/nearby-places.actions';
 import { getAccessToken } from '@/lib/cookies';
 import { userListingToMapSample } from '@/lib/map-listing-sample';
 import { buildPosterPublicPath } from '@/lib/poster-public-path';
@@ -84,9 +83,8 @@ async function MapsWithListings({
       );
     }
 
-    const [{ items }, utilities, amenityFilters, account] = await Promise.all([
+    const [{ items }, amenityFilters, account] = await Promise.all([
       getPublicListingsByUser(resolvedPoster.accountId, { limit: 100 }),
-      getPublicNearbyPlacesForMap({ maxItems: 2000 }),
       getAmenityFilterGroupsForPublic(),
       accountPromise,
     ]);
@@ -100,7 +98,6 @@ async function MapsWithListings({
     return (
       <RoomListingsMap
         listings={listings}
-        utilities={utilities}
         isLoggedIn={isLoggedIn}
         amenityFilterGroups={amenityFilters.groups}
         specialAmenityLabels={amenityFilters.specialLabels}
@@ -117,9 +114,8 @@ async function MapsWithListings({
     );
   }
 
-  const [allListings, utilities, amenityFilters, account] = await Promise.all([
+  const [allListings, amenityFilters, account] = await Promise.all([
     getPublicListingsForMap({ maxItems: 2000 }),
-    getPublicNearbyPlacesForMap({ maxItems: 2000 }),
     getAmenityFilterGroupsForPublic(),
     accountPromise,
   ]);
@@ -127,7 +123,6 @@ async function MapsWithListings({
   return (
     <RoomListingsMap
       listings={allListings.map((item) => userListingToMapSample(item, isLoggedIn))}
-      utilities={utilities}
       isLoggedIn={isLoggedIn}
       amenityFilterGroups={amenityFilters.groups}
       specialAmenityLabels={amenityFilters.specialLabels}

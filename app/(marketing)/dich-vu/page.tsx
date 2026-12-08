@@ -7,11 +7,14 @@ import {
   getSupportContactsAction,
   getSupportContactTypesAction,
 } from '@/app/actions/support-contacts.actions';
+import { MarketingHeader } from '@/components/layout/MarketingHeader';
+import { SiteFooterConnected } from '@/components/layout/SiteFooterConnected';
 import { PARTNER_PARAM, ServiceDirectoryResults } from '@/components/service-partners/ServiceDirectoryResults';
 import { SupportContactsDirectory } from '@/components/service-partners/SupportContactsDirectory';
 import { CAN_THO_WARDS_NEW_SORTED } from '@/lib/can-tho-admin-units';
 import { resolveWardParamToCode, wardSlugByCode } from '@/lib/cantho-wards-geo-shared';
 import { cn } from '@/lib/cn';
+import { getAccessToken } from '@/lib/cookies';
 import { wardName } from '@/lib/service-partners';
 import { SUPPORT_CATEGORY_VALUE, SUPPORT_TYPE_PARAM } from '@/lib/support-contacts';
 import type { Metadata } from 'next';
@@ -58,6 +61,7 @@ export default async function ServiceDirectoryPage({ searchParams }: { searchPar
   const totalAll = overall ? overall.total : data.total;
   const pages = Math.max(1, Math.ceil(data.total / data.limit));
   const activeCat = categories.find((c) => c.id === cat) ?? null;
+  const isLoggedIn = Boolean(getAccessToken());
   const initialOpen = openId
     ? data.items.find((p) => p.id === openId) ?? (await getServicePartnerAction(openId))
     : null;
@@ -76,6 +80,8 @@ export default async function ServiceDirectoryPage({ searchParams }: { searchPar
   };
 
   return (
+    <>
+    <MarketingHeader isLoggedIn={isLoggedIn} currentPath="/dich-vu" />
     <main className="bg-slate-50/60 pb-14">
       {/* Hero */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#0a2342] via-[#0d2e5c] to-[#123566] text-white">
@@ -269,6 +275,8 @@ export default async function ServiceDirectoryPage({ searchParams }: { searchPar
         </aside>
       </div>
     </main>
+    <SiteFooterConnected note="Danh bạ dịch vụ hỗ trợ thuê trọ tại Cần Thơ." />
+    </>
   );
 }
 

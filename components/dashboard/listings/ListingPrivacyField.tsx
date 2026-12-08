@@ -17,6 +17,8 @@ type Props = {
   formRef: RefObject<HTMLFormElement | null>;
   initialLevel?: PrivacyLevel;
   listingId?: string | null;
+  /** Địa chỉ người xem sẽ thấy khi mức ẩn > 0 (rỗng nếu mức 0 / chưa có ghim) */
+  onPublicAddress?: (address: string) => void;
 };
 
 function readInput(form: HTMLFormElement, level: PrivacyLevel, listingId?: string | null): PublicLocationPreviewInput | null {
@@ -41,7 +43,7 @@ function readInput(form: HTMLFormElement, level: PrivacyLevel, listingId?: strin
  * Chọn mức ẩn vị trí + xem trước địa chỉ / ghim mà người xem sẽ thấy (đặc tả mục 4, 8).
  * Địa chỉ chính xác vẫn bắt buộc nhập để kiểm duyệt, chống trùng tin; chỉ phần hiển thị công khai bị che.
  */
-export function ListingPrivacyField({ formRef, initialLevel = 0, listingId }: Props) {
+export function ListingPrivacyField({ formRef, initialLevel = 0, listingId, onPublicAddress }: Props) {
   const [level, setLevel] = useState<PrivacyLevel>(initialLevel);
   const [preview, setPreview] = useState<PublicLocationPreview | null>(null);
   const [exact, setExact] = useState<{ lat: number; lng: number } | null>(null);
@@ -87,6 +89,12 @@ export function ListingPrivacyField({ formRef, initialLevel = 0, listingId }: Pr
 
   const allowed = preview?.allowedLevels ?? [0, 1, 2];
   const effective = preview?.privacyLevel ?? level;
+  const onPublicAddressRef = useRef(onPublicAddress);
+  onPublicAddressRef.current = onPublicAddress;
+  useEffect(() => {
+    const hidden = preview != null && effective > 0 && !!preview.publicAddress;
+    onPublicAddressRef.current?.(hidden ? preview!.publicAddress : '');
+  }, [preview, effective]);
   const shift =
     preview && exact && preview.publicLatitude != null && preview.publicLongitude != null
       ? Math.round(distanceM(exact, { lat: preview.publicLatitude, lng: preview.publicLongitude }))
@@ -94,7 +102,7 @@ export function ListingPrivacyField({ formRef, initialLevel = 0, listingId }: Pr
 
   return (
     <fieldset className="space-y-2.5">
-      <legend className="mb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">
+      <legend className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">
         Hiển thị địa chỉ công khai
       </legend>
       <p className="text-[12px] leading-snug text-slate-500">

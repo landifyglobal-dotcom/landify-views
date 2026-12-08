@@ -66,6 +66,9 @@ export function AddressFields({
   inputClass = defaultInputClass,
   labelClass = defaultLabelClass,
   onNamesChange,
+  detailLabel = 'Địa chỉ chi tiết',
+  detailPlaceholder = 'Nhập địa chỉ chi tiết (số nhà, đường, hẻm…)',
+  detailHint,
 }: {
   value: AddressValue;
   onChange: (next: AddressValue) => void;
@@ -75,6 +78,10 @@ export function AddressFields({
   labelClass?: string;
   /** Tên tỉnh / phường đang chọn (vd. để xem trước khu vực) */
   onNamesChange?: (names: { province: string | null; ward: string | null }) => void;
+  /** Tuỳ biến ô địa chỉ chi tiết (mặc định: "Địa chỉ chi tiết") */
+  detailLabel?: string;
+  detailPlaceholder?: string;
+  detailHint?: string;
 }) {
   const [provinces, setProvinces] = useState<Option[]>([]);
   const [wards, setWards] = useState<Option[]>([]);
@@ -170,16 +177,17 @@ export function AddressFields({
 
       <div className="md:col-span-2">
         <label htmlFor={`${idPrefix}-detail`} className={labelClass}>
-          Địa chỉ chi tiết
+          {detailLabel}
         </label>
         <input
           id={`${idPrefix}-detail`}
           value={value.addressDetail}
           maxLength={255}
           onChange={(e) => onChange({ ...value, addressDetail: e.target.value })}
-          placeholder="Nhập địa chỉ chi tiết (số nhà, đường, hẻm…)"
+          placeholder={detailPlaceholder}
           className={inputClass}
         />
+        {detailHint ? <span className="mt-1 block text-[11px] text-slate-500">{detailHint}</span> : null}
       </div>
     </div>
   );

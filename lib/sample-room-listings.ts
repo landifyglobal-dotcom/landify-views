@@ -42,6 +42,9 @@ export type SampleRoomListing = {
   serviceFee: number;
   posterType: RoomListingPosterType;
   verifiedBroker?: boolean;
+  /** Chủ tin đã check-in GPS tại phòng — huy hiệu "Đã xác thực vị trí" */
+  locationVerified?: boolean;
+  locationVerifiedAt?: string | null;
   /** Văn bản thuần (SEO, thẻ tin, tìm kiếm) */
   description: string;
   /** Bản có thẻ định dạng; chỉ có khi tin dùng định dạng */
@@ -74,6 +77,15 @@ export type SampleRoomListing = {
   ownerPublicCode?: string | null;
   /** Cấp xác thực môi giới của người đăng: 0 chưa, 1 đã xác thực, 2 nâng cao */
   ownerBrokerLevel?: number;
+  /** Số lần gia hạn / làm mới gần nhất — maps dùng để xếp ưu tiên hiển thị */
+  renewalCount?: number;
+  refreshedAt?: string | null;
+  /** Lần cập nhật gần nhất (ISO) — chỉ có ở dữ liệu trang chi tiết */
+  updatedAt?: string;
+  /** Điểm chất lượng tin (0–100) */
+  qualityScore?: number;
+  /** Điểm uy tín người đăng (0–100) */
+  posterReputation?: number;
   nearby: string[];
   /** Video phòng tải lên Landify (1 video / tin) */
   videoUrl?: string;
@@ -363,7 +375,8 @@ export const SAMPLE_ROOM_LISTINGS: SampleRoomListing[] = [
 export const POSTER_TYPE_LABEL: Record<RoomListingPosterType, string> = {
   chu_nha: 'Chủ nhà',
   moi_gioi: 'Môi giới',
-  dang_thue: 'Đang thuê',
+  // Quy ước: người có nhu cầu pass trọ / share phòng đều hiển thị là Khách lẻ
+  dang_thue: 'Khách lẻ',
   khach: 'Khách lẻ',
 };
 
@@ -371,8 +384,8 @@ export const POSTER_TYPE_LABEL: Record<RoomListingPosterType, string> = {
 export function normalizePosterType(raw: string | undefined | null): RoomListingPosterType {
   if (raw === 'moi_gioi') return 'moi_gioi';
   if (raw === 'dang_thue') return 'dang_thue';
-  if (raw === 'khach') return 'khach';
-  return 'chu_nha';
+  if (raw === 'chu_nha') return 'chu_nha';
+  return 'khach';
 }
 
 export function formatVnd(value: number): string {

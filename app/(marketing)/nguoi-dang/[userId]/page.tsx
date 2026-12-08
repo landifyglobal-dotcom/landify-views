@@ -4,7 +4,6 @@ import { Suspense } from 'react';
 
 import { PosterListingsView } from '@/components/listings/PosterListingsView';
 import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
-import { getPublicNearbyPlacesForMap } from '@/app/actions/nearby-places.actions';
 import { getPublicListingsByUser } from '@/app/actions/user-listings.actions';
 import { resolvePosterByKey } from '@/app/actions/poster.actions';
 import { getAccessToken } from '@/lib/cookies';
@@ -44,9 +43,8 @@ async function NguoiDangContent({ userId }: { userId: string }) {
   if (!resolved) notFound();
 
   const isLoggedIn = Boolean(getAccessToken());
-  const [{ items, total }, utilities, amenityFilters] = await Promise.all([
+  const [{ items, total }, amenityFilters] = await Promise.all([
     getPublicListingsByUser(resolved.accountId, { limit: 100 }),
-    getPublicNearbyPlacesForMap({ maxItems: 2000 }),
     getAmenityFilterGroupsForPublic(),
   ]);
   const samples = items.map((item) => {
@@ -86,7 +84,6 @@ async function NguoiDangContent({ userId }: { userId: string }) {
       listings={samples}
       total={total || samples.length}
       isLoggedIn={isLoggedIn}
-      utilities={utilities}
       amenityFilterGroups={amenityFilters.groups}
       specialAmenityLabels={amenityFilters.specialLabels}
     />

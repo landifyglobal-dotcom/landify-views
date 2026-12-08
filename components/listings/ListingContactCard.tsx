@@ -17,7 +17,8 @@ import { revealListingContact } from '@/lib/listing-contact.client';
 import { ensureSecureSession } from '@/lib/security/secure-fetch';
 import { TurnstileWidget, type TurnstileHandle } from '@/components/security/TurnstileWidget';
 import { TURNSTILE_ACTION_CONTACT_SELLER, TURNSTILE_SITE_KEY } from '@/lib/turnstile';
-import { POSTER_TYPE_LABEL, type SampleRoomListing } from '@/lib/sample-room-listings';
+import { posterBadge } from '@/lib/poster-badge';
+import type { SampleRoomListing } from '@/lib/sample-room-listings';
 
 type ListingContactCardProps = {
   listing: Pick<
@@ -253,7 +254,7 @@ export function ListingContactCard({
             {/* Môi giới đã xác thực: huy hiệu thay cho dòng vai trò để không lặp chữ "Môi giới" */}
             {!listing.ownerBrokerLevel ? (
               <p className={`text-slate-600 ${compact ? 'mt-0.5 text-xs' : 'mt-0.5 text-sm'}`}>
-                {POSTER_TYPE_LABEL[listing.posterType]}
+                {posterBadge(listing).label}
               </p>
             ) : null}
             {listing.ownerBrokerLevel ? (
@@ -267,7 +268,7 @@ export function ListingContactCard({
                     : 'Đã xác thực căn cước công dân'
                 }
               >
-                ✓ {listing.ownerBrokerLevel >= 2 ? 'Môi giới chuyên nghiệp' : 'Môi giới'}
+                ✓ {posterBadge(listing).label}
               </p>
             ) : null}
           </div>

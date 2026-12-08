@@ -19,11 +19,9 @@ type MapMobileDrawerProps = {
   active: MapDrawerSection;
   listingCount: number;
   favoriteCount: number;
-  utilityCount: number;
   onOpenList: () => void;
   onOpenFilters: () => void;
   /** Không truyền → ẩn mục Tiện ích (chưa có dữ liệu) */
-  onOpenUtilities?: () => void;
   toolsOn: boolean;
   onToggleTools: () => void;
   isLoggedIn: boolean;
@@ -53,17 +51,6 @@ const ICON = {
     </svg>
   ),
   filters: <FilterIcon name="filter" className="h-5 w-5" />,
-  utilities: (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden>
-      <path
-        d="M12 21s6-5.2 6-10a6 6 0 1 0-12 0c0 4.8 6 10 6 10Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="11" r="2.2" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  ),
   radar: <SearchAlertIcon />,
   bell: (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -150,10 +137,8 @@ export function MapMobileDrawer({
   active,
   listingCount,
   favoriteCount,
-  utilityCount,
   onOpenList,
   onOpenFilters,
-  onOpenUtilities,
   toolsOn,
   onToggleTools,
   isLoggedIn,
@@ -319,8 +304,8 @@ export function MapMobileDrawer({
           <DrawerItem
             icon={ICON.radar}
             tone="teal"
-            title="Tìm trọ"
-            hint="Đăng ký nhận phòng phù hợp qua email"
+            title="Tìm trọ & dịch vụ"
+            hint="Nhận phòng phù hợp qua email, tìm dịch vụ quanh khu trọ"
             active={active === 'search-alerts'}
             onClick={run(onOpenSearchAlerts)}
           />
@@ -332,16 +317,6 @@ export function MapMobileDrawer({
             active={active === 'favorites'}
             onClick={run(onOpenFavorites)}
           />
-          {onOpenUtilities ? (
-            <DrawerItem
-              icon={ICON.utilities}
-              tone="sky"
-              title="Tiện ích xung quanh"
-              hint={`Trường, chợ, bệnh viện… (${utilityCount})`}
-              active={active === 'utilities'}
-              onClick={run(onOpenUtilities)}
-            />
-          ) : null}
         </div>
 
         <p className="mt-5 px-3 pb-1.5 text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase">Bản đồ</p>

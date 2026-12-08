@@ -7,6 +7,9 @@ import { NavDropdown } from '@/components/layout/NavDropdown';
 import { HeroWardsCountMap } from '@/components/marketing/HeroWardsCountMap';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
+import { getPublicBrokerDirectory } from '@/app/actions/personal-profile.actions';
+import { BrokerCard } from '@/components/listings/BrokerCard';
+import { BROKER_DIRECTORY_PATH } from '@/lib/broker-profile';
 import { getAccessToken } from '@/lib/cookies';
 import { MARKETING_NAV_LINKS as NAV_LINKS } from '@/lib/marketing-nav';
 import './home-landing.css';
@@ -402,7 +405,11 @@ function ToolCardIcon({ accent }: { accent: 'measure' | 'listings' | 'nearby' })
 }
 
 export default async function HomePage() {
-  const amenityPublic = await getAmenityFilterGroupsForPublic();
+  const [amenityPublic, brokerDirectory] = await Promise.all([
+    getAmenityFilterGroupsForPublic(),
+    getPublicBrokerDirectory(),
+  ]);
+  const featuredBrokers = brokerDirectory.slice(0, 6);
   const isLoggedIn = Boolean(getAccessToken());
   const filterLabels =
     amenityPublic.marketingFilters?.length > 0
@@ -426,7 +433,7 @@ export default async function HomePage() {
             />
           </Link>
 
-          <nav className="ml-2 hidden flex-1 items-center justify-center gap-6 text-sm font-semibold md:flex lg:gap-8">
+          <nav className="ml-2 hidden flex-1 items-center justify-center gap-3 text-[13px] font-semibold whitespace-nowrap md:flex lg:gap-6 lg:text-sm xl:gap-8">
             {NAV_LINKS.map((link) =>
               link.children ? (
                 <NavDropdown key={link.href} link={link} className="home-nav-link" />
@@ -696,6 +703,37 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Hồ sơ môi giới — chỉ hiện khi đã có môi giới công khai hồ sơ */}
+      {featuredBrokers.length > 0 ? (
+        <section id="moi-gioi" className="home-section scroll-mt-20 bg-[var(--home-paper)]">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <SectionHeading
+              label="Hồ sơ môi giới"
+              title="Môi giới đã xác thực trên LANDIFI"
+              subtitle="Xem hồ sơ, khu vực hoạt động, kinh nghiệm và các tin đang đăng trước khi liên hệ."
+            />
+
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 md:gap-5">
+              {featuredBrokers.map((b) => (
+                <li key={b.publicCode}>
+                  <BrokerCard broker={b} tone="home" />
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-8 flex justify-center">
+              <Link
+                href={BROKER_DIRECTORY_PATH}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--home-blue)] bg-white px-7 py-3 text-sm font-bold text-[var(--home-blue)] transition hover:bg-sky-50"
+              >
+                Xem tất cả môi giới
+                <span aria-hidden>→</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* CTA cuối */}
       <section className="relative overflow-hidden">

@@ -80,9 +80,11 @@ export const ListingMediaFields = forwardRef<
     onPreviewChange?: (urls: string[]) => void;
     /** Có video đã tải lên xong (thanh điểm chất lượng tin) */
     onVideoChange?: (hasVideo: boolean) => void;
+    /** Số link YouTube / TikTok đã nhập (thanh điểm — tính như có video) */
+    onVideoLinksChange?: (count: number) => void;
   }
 >(function ListingMediaFields(
-  { initialImages = [], initialReviews = [], initialVideoUrl, onPreviewChange, onVideoChange },
+  { initialImages = [], initialReviews = [], initialVideoUrl, onPreviewChange, onVideoChange, onVideoLinksChange },
   ref,
 ) {
   const [images, setImages] = useState<LocalImage[]>(() =>
@@ -148,6 +150,11 @@ export const ListingMediaFields = forwardRef<
   useEffect(() => {
     onVideoChange?.(hasReadyVideo);
   }, [hasReadyVideo, onVideoChange]);
+
+  const videoLinkCount = reviews.filter((r) => r.url.trim()).length;
+  useEffect(() => {
+    onVideoLinksChange?.(videoLinkCount);
+  }, [videoLinkCount, onVideoLinksChange]);
 
   useImperativeHandle(ref, () => ({
     appendToFormData(formData: FormData, opts?: { allowEmpty?: boolean }) {

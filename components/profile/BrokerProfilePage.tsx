@@ -5,10 +5,12 @@ import {
   resolveAreaNames,
   type PublicPersonalProfile,
 } from '@/app/actions/personal-profile.actions';
+import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
 import { getPublicListingsByUser } from '@/app/actions/user-listings.actions';
 import { PersonalProfileView } from '@/components/profile/PersonalProfileView';
 import { siteUrl } from '@/lib/articles';
 import { brokerLevelText, brokerProfilePath, BROKER_DIRECTORY_PATH } from '@/lib/broker-profile';
+import { getAccessToken } from '@/lib/cookies';
 import { toProfileListingCards } from '@/lib/profile-listings';
 
 /** Hồ sơ + khu vực hiển thị (khu vực hoạt động tự khai, không có thì phường/tỉnh của tài khoản) */
@@ -103,7 +105,10 @@ export async function BrokerProfilePage({ code }: { code: string }) {
   const loaded = await loadProfile(code);
   if (!loaded) return null;
   const { profile, serviceArea } = loaded;
-  const { items, total } = await getPublicListingsByUser(profile.accountId, { limit: 100 });
+  const [{ items, total }, amenityFilters] = await Promise.all([
+    getPublicListingsByUser(profile.accountId, { limit: 100 }),
+    getAmenityFilterGroupsForPublic(),
+  ]);
   const listings = toProfileListingCards(items);
   const url = `${siteUrl()}${brokerProfilePath({ fullname: profile.fullname, publicCode: profile.publicCode })}`;
 
@@ -121,6 +126,9 @@ export async function BrokerProfilePage({ code }: { code: string }) {
         profile={{ ...profile, serviceArea }}
         listings={listings}
         listingTotal={total || listings.length}
+        amenityFilterGroups={amenityFilters.groups}
+        specialAmenityLabels={amenityFilters.specialLabels}
+        isLoggedIn={Boolean(getAccessToken())}
       />
     </>
   );

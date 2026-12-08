@@ -7,10 +7,12 @@ import {
   handleAdminListingReportAction,
   hideAdminListingAction,
   rejectAdminListingAction,
+  restoreAdminListingAction,
   setAdminListingActiveAction,
   type AdminListingFormState,
   type AdminListingRow,
   type AdminListingTodayStats,
+  type AdminListingTotals,
 } from '@/app/actions/admin-listings.actions';
 import type { AdminAccountOption } from '@/app/actions/admin-users.actions';
 import { AccountFilterCombobox } from '@/components/admin/AccountFilterCombobox';
@@ -18,6 +20,7 @@ import { AdminListingDetailPanel } from '@/components/admin/AdminListingDetailPa
 import { ListingCodeChip } from '@/components/listings/ListingCodeChip';
 import { NotificationBanner, ToastNotification } from '@/components/ui/NotificationToast';
 import {
+  LISTING_DELETED_FILTER,
   USER_LISTING_STATUS_LABEL,
   posterTypeLabel,
   type UserListingStatus,
@@ -34,14 +37,18 @@ const INITIAL: AdminListingFormState = { error: null, message: null };
 const STATUS_FILTERS: Array<{
   value: string;
   label: string;
-  countKey: keyof AdminListingTodayStats;
+  /** Không có = không hiện số đếm trong ngày */
+  countKey?: keyof AdminListingTotals;
 }> = [
+  // "Tất cả" không gồm tin người dùng đã xoá — xem ở tab "Người dùng đã xoá"
   { value: '', label: 'Tất cả', countKey: 'all' },
   { value: 'pending', label: 'Chờ duyệt', countKey: 'pending' },
   { value: 'approved', label: 'Đang hiển thị', countKey: 'approved' },
   { value: 'draft', label: 'Nháp', countKey: 'draft' },
   { value: 'rejected', label: 'Từ chối', countKey: 'rejected' },
   { value: 'expired', label: 'Hết hạn (status)', countKey: 'expired' },
+  // Chủ tin tự xoá (xoá mềm) — ẩn với người dùng, dữ liệu giữ cho thống kê; chỉ admin xoá vĩnh viễn
+  { value: LISTING_DELETED_FILTER, label: 'Người dùng đã xoá', countKey: 'deleted' },
 ];
 
 const SORT_OPTIONS: Array<{ value: string; label: string }> = [
@@ -413,12 +420,26 @@ export function AdminListingsPanel({
 
       {!isScraped ? (
         <div className="flex flex-wrap items-center gap-2">
-          {STATUS_FILTERS.map((item) => {
+          {STATUS_FILTERS.filter((item) => !(isScraped && item.value === LISTING_DELETED_FILTER)).map((item) => {
             const active = filters.status === item.value;
-            const count = Number(todayStats[item.countKey]) || 0;
+            // Số trên tab = TỔNG toàn bộ; "hôm nay" (tin tạo trong ngày) hiện ở tooltip
+            const todayCount =
+              item.countKey && item.countKey !== 'deleted'
+                ? Number(todayStats[item.countKey]) || 0
+                : 0;
+            const count = item.countKey
+              ? todayStats.totals
+                ? Number(todayStats.totals[item.countKey]) || 0
+                : todayCount // API cũ chưa trả tổng
+              : null;
             return (
               <Link
                 key={item.value || 'all'}
+                title={
+                  count !== null && item.countKey !== 'deleted'
+                    ? `Tổng ${count} tin · hôm nay thêm ${todayCount}`
+                    : undefined
+                }
                 href={buildFilterHref(basePath, {
                   ...hrefBase,
                   status: item.value,
@@ -432,14 +453,16 @@ export function AdminListingsPanel({
                 ].join(' ')}
               >
                 {item.label}
-                <span
-                  className={[
-                    'inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
-                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700',
-                  ].join(' ')}
-                >
-                  {count}
-                </span>
+                {count !== null ? (
+                  <span
+                    className={[
+                      'inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
+                      active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700',
+                    ].join(' ')}
+                  >
+                    {count}
+                  </span>
+                ) : null}
               </Link>
             );
           })}
@@ -468,6 +491,7 @@ export function AdminListingsPanel({
                         className={[
                           'flex w-full items-start gap-3 px-4 py-3 text-left transition',
                           active ? 'bg-teal-50/80' : 'hover:bg-slate-50',
+                          item.deletedAt ? 'opacity-70' : '',
                         ].join(' ')}
                       >
                         <div className="h-14 w-16 shrink-0 overflow-hidden rounded-md bg-slate-200">
@@ -486,30 +510,35 @@ export function AdminListingsPanel({
                             <p className="truncate text-sm font-semibold text-slate-900">
                               {item.title}
                             </p>
-                            <StatusBadge status={item.status} />
-                            <span
-                              className={[
-                                'inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
-                                item.isActive !== false
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                  : 'border-slate-300 bg-slate-100 text-slate-600',
-                              ].join(' ')}
-                            >
-                              {item.isActive !== false ? 'Active' : 'Inactive'}
-                            </span>
-                            <ValidityBadge item={item} />
-                            <span
-                              className={[
-                                'inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
-                                (item.listingSource || listingSource) === 'scraped'
-                                  ? 'border-violet-200 bg-violet-50 text-violet-800'
-                                  : 'border-teal-200 bg-teal-50 text-teal-900',
-                              ].join(' ')}
-                            >
-                              {(item.listingSource || listingSource) === 'scraped'
-                                ? 'Cào'
-                                : 'User'}
-                            </span>
+                            {/* Tin chủ đã xoá: bỏ các nhãn trạng thái / hạn / nguồn */}
+                            {item.deletedAt ? null : (
+                              <>
+                                <StatusBadge status={item.status} />
+                                <span
+                                  className={[
+                                    'inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
+                                    item.isActive !== false
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                      : 'border-slate-300 bg-slate-100 text-slate-600',
+                                  ].join(' ')}
+                                >
+                                  {item.isActive !== false ? 'Active' : 'Inactive'}
+                                </span>
+                                <ValidityBadge item={item} />
+                                <span
+                                  className={[
+                                    'inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-semibold',
+                                    (item.listingSource || listingSource) === 'scraped'
+                                      ? 'border-violet-200 bg-violet-50 text-violet-800'
+                                      : 'border-teal-200 bg-teal-50 text-teal-900',
+                                  ].join(' ')}
+                                >
+                                  {(item.listingSource || listingSource) === 'scraped'
+                                    ? 'Cào'
+                                    : 'User'}
+                                </span>
+                              </>
+                            )}
                             {item.locationMismatch ? (
                               <span className="inline-flex rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
                                 Nghi ngờ vị trí
@@ -699,8 +728,20 @@ export function AdminListingsPanel({
                 fd.set('hideListing', hideListing ? '1' : '0');
                 runAction(() => handleAdminListingReportAction(fd));
               }}
+              onRestore={() => {
+                if (!confirm(`Khôi phục tin #${selected.id}? Tin trở lại dạng tạm ẩn (Inactive).`)) return;
+                const fd = new FormData();
+                fd.set('id', selected.id);
+                runAction(() => restoreAdminListingAction(fd));
+              }}
               onDelete={() => {
-                if (!confirm(`Xóa vĩnh viễn tin #${selected.id}?`)) return;
+                if (
+                  !confirm(
+                    `Xóa VĨNH VIỄN tin #${selected.id}?\n\nLượt xem, lượt lưu, báo cáo, lịch hẹn của tin bị xoá theo và không còn dùng cho thống kê. Không thể hoàn tác.`,
+                  )
+                ) {
+                  return;
+                }
                 const fd = new FormData();
                 fd.set('id', selected.id);
                 runAction(() => deleteAdminListingAction(fd));

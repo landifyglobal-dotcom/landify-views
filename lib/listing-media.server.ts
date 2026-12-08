@@ -1,6 +1,9 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { randomBytes } from 'crypto';
+import { getAccessToken } from '@/lib/cookies';
+import { getNestApiBaseUrl } from '@/lib/nest-api';
+import { nestFetch } from '@/lib/server/nest-fetch';
 import { putMedia, R2_ROOTS } from '@/lib/server/r2-storage';
 import {
   ALLOWED_IMAGE_EXT,
@@ -21,11 +24,58 @@ function extFromFile(file: File) {
   return '.jpg';
 }
 
-export async function saveListingImageFiles(
-  files: File[],
-  ownerAccountId: number,
-  listingId: string,
-): Promise<{ urls: string[]; error: string | null }> {
+/**
+ * Ảnh / video tin đăng KHÔNG ghi R2 từ Next: chuyển tiếp file cho API Nest (POST /listings/media/{image|video}).
+ * Nest lưu tạm trong source rồi đẩy lên R2, xoá file tạm, trả { key, url }. Khoá R2 chỉ nằm ở Nest.
+ */
+async function uploadListingMediaViaNest(
+  file: File,
+  kind: ListingMediaKind,
+): Promise<{ url: string | null; key: string | null; error: string | null }> {
+  const token = getAccessToken();
+  if (!token) return { url: null, key: null, error: 'Vui lòng đăng nhập lại để tải file.' };
+
+  const form = new FormData();
+  form.append('file', file, file.name || (kind === 'video' ? 'video.mp4' : 'anh.jpg'));
+
+  let res: Response;
+  try {
+    res = await nestFetch(`${getNestApiBaseUrl()}/listings/media/${kind}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+      cache: 'no-store',
+    });
+  } catch (err) {
+    console.error('[media] Không gọi được API Nest để tải file', err);
+    return { url: null, key: null, error: 'Không kết nối được máy chủ, vui lòng thử lại.' };
+  }
+
+  type NestMediaPayload = { url?: unknown; key?: unknown; message?: unknown };
+  const payload = await res.json().then(
+    (v: unknown) => (v && typeof v === 'object' ? (v as NestMediaPayload) : null),
+    () => null,
+  );
+
+  if (res.ok && typeof payload?.url === 'string' && typeof payload?.key === 'string') {
+    return { url: payload.url, key: payload.key, error: null };
+  }
+
+  const raw = Array.isArray(payload?.message) ? String(payload?.message[0] ?? '') : String(payload?.message ?? '');
+  console.error(`[media] API Nest từ chối tải ${kind} (HTTP ${res.status}): ${raw}`);
+  if (res.status === 401) return { url: null, key: null, error: 'Phiên đăng nhập đã hết hạn — vui lòng đăng nhập lại.' };
+  if (res.status === 413) return { url: null, key: null, error: 'File quá lớn so với giới hạn của máy chủ.' };
+  if (res.status === 429) return { url: null, key: null, error: 'Bạn tải lên quá nhanh, vui lòng thử lại sau ít giây.' };
+  // 400 / 502 / 503: Nest trả thông báo tiếng Việt dành cho người dùng
+  const known = res.status === 400 || res.status === 502 || res.status === 503;
+  return {
+    url: null,
+    key: null,
+    error: known && raw ? raw : `Không lưu được file (mã ${res.status}), vui lòng thử lại.`,
+  };
+}
+
+export async function saveListingImageFiles(files: File[]): Promise<{ urls: string[]; error: string | null }> {
   const validFiles = files.filter((f) => f && typeof f === 'object' && 'size' in f && f.size > 0);
   if (validFiles.length === 0) return { urls: [], error: null };
 
@@ -47,72 +97,49 @@ export async function saveListingImageFiles(
     }
   }
 
-  // R2: tindang/{accountId}/{listingId}/{file}
+  // Qua API Nest → R2: tindang/{accountId}/media/{file}
   const urls: string[] = [];
-  try {
-    for (const file of validFiles) {
-      const buf = Buffer.from(await file.arrayBuffer());
-      const filename = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}${extFromFile(file)}`;
-      const { url } = await putMedia(
-        R2_ROOTS.TIN_DANG,
-        `${Math.trunc(Number(ownerAccountId))}/${listingId}/${filename}`,
-        buf,
-      );
-      urls.push(url);
-    }
-  } catch (err) {
-    console.error('[media] Lưu ảnh tin đăng thất bại', err);
-    return { urls: [], error: 'Không lưu được ảnh, vui lòng thử lại.' };
+  for (const file of validFiles) {
+    const saved = await uploadListingMediaViaNest(file, 'image');
+    if (saved.error || !saved.url) return { urls: [], error: saved.error ?? 'Không lưu được ảnh, vui lòng thử lại.' };
+    urls.push(saved.url);
   }
 
   return { urls, error: null };
 }
 
 /**
- * Lưu 1 file media tin đăng (ảnh hoặc video) — gọi từ Route Handler /api/listings/media, mỗi file 1 request.
- * R2: tindang/{accountId}/media/{file}. Kiểm cả MIME lẫn đuôi file.
+ * Chuyển 1 file media tin đăng (ảnh hoặc video) cho API Nest — gọi từ Route Handler /api/listings/media,
+ * mỗi file 1 request. Next chỉ kiểm nhanh dung lượng / định dạng để báo lỗi sớm; Nest kiểm lại, lưu tạm,
+ * đẩy lên R2 (tindang/{accountId}/media/{file}) rồi trả key + URL.
  */
 export async function saveListingMediaFile(
   file: File,
   kind: ListingMediaKind,
-  ownerAccountId: number,
-): Promise<{ url: string | null; error: string | null }> {
+): Promise<{ url: string | null; key: string | null; error: string | null }> {
   if (!file || typeof file !== 'object' || !('size' in file) || file.size <= 0) {
-    return { url: null, error: 'Chưa chọn file.' };
+    return { url: null, key: null, error: 'Chưa chọn file.' };
   }
-  const accountId = Math.trunc(Number(ownerAccountId));
-  if (!Number.isInteger(accountId) || accountId < 1) return { url: null, error: 'Thiếu tài khoản.' };
 
   const mime = (file.type || '').toLowerCase();
   const ext = path.extname(file.name || '').toLowerCase();
-  let saveExt: string;
   if (kind === 'video') {
     if (file.size > MAX_VIDEO_SIZE_BYTES) {
-      return { url: null, error: `Video vượt quá ${Math.round(MAX_VIDEO_SIZE_BYTES / 1024 / 1024)}MB.` };
+      return { url: null, key: null, error: `Video vượt quá ${Math.round(MAX_VIDEO_SIZE_BYTES / 1024 / 1024)}MB.` };
     }
     if (!ALLOWED_VIDEO_EXT.has(ext) || (mime && !ALLOWED_VIDEO_MIME.has(mime))) {
-      return { url: null, error: 'Định dạng video không hỗ trợ. Dùng mp4, webm, mov.' };
+      return { url: null, key: null, error: 'Định dạng video không hỗ trợ. Dùng mp4, webm, mov.' };
     }
-    saveExt = ext;
   } else {
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      return { url: null, error: `Ảnh "${file.name}" vượt quá 5MB.` };
+      return { url: null, key: null, error: `Ảnh "${file.name}" vượt quá 5MB.` };
     }
     if (!ALLOWED_IMAGE_MIME.has(mime) && !ALLOWED_IMAGE_EXT.has(ext)) {
-      return { url: null, error: `Định dạng không hỗ trợ: ${file.name}. Dùng jpg, jpeg, png, webp.` };
+      return { url: null, key: null, error: `Định dạng không hỗ trợ: ${file.name}. Dùng jpg, jpeg, png, webp.` };
     }
-    saveExt = extFromFile(file);
   }
 
-  const filename = `${Date.now().toString(36)}-${randomBytes(6).toString('hex')}${saveExt}`;
-  try {
-    const buf = Buffer.from(await file.arrayBuffer());
-    const { url } = await putMedia(R2_ROOTS.TIN_DANG, `${accountId}/media/${filename}`, buf);
-    return { url, error: null };
-  } catch (err) {
-    console.error(`[media] Lưu ${kind === 'video' ? 'video' : 'ảnh'} tin đăng thất bại`, err);
-    return { url: null, error: 'Không lưu được file, vui lòng thử lại.' };
-  }
+  return uploadListingMediaViaNest(file, kind);
 }
 
 /** Ảnh đại diện tài khoản — lưu local dưới public/uploads/avatars/{accountId}/ */

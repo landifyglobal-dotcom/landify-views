@@ -11,7 +11,10 @@ import { brokerProfilePath, BROKER_DIRECTORY_PATH } from '@/lib/broker-profile';
 export type PersonalProfileInput = {
   isPublished: boolean;
   headline: string;
+  /** Văn bản khu vực — tự dựng từ danh sách xã/phường đã chọn (hoặc nội dung cũ tự gõ) */
   serviceArea: string;
+  /** Mã xã/phường (Cần Thơ) môi giới hoạt động — tối đa 30 */
+  serviceWardIds: string[];
   /** Số năm làm việc — số liệu nổi bật duy nhất người dùng tự khai */
   yearsExperience: number | null;
   zaloPhone: string;
@@ -69,12 +72,20 @@ export type PublicBrokerCard = {
   brokerLevel: number;
   headline: string;
   serviceArea: string;
+  /** Xã/phường khai báo + phường của tài khoản */
+  serviceWardIds: string[];
+  /** Địa chỉ chi tiết = văn phòng giao dịch (số nhà, đường…) */
+  officeAddress: string;
   yearsExperience: number | null;
+  /** Tổng tin đang hiển thị công khai của môi giới */
+  listingCount: number;
   updatedAt: string | null;
 };
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 const strOrNull = (v: unknown) => (v == null || v === '' ? null : String(v));
+const wardIdList = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.map((x) => String(x).trim()).filter((x) => /^\d{5}$/.test(x)))] : [];
 const numOrNull = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
 function normalizeEditable(p: Record<string, unknown>): MyPersonalProfile['profile'] {
@@ -82,6 +93,7 @@ function normalizeEditable(p: Record<string, unknown>): MyPersonalProfile['profi
     isPublished: p.isPublished === true,
     headline: str(p.headline),
     serviceArea: str(p.serviceArea),
+    serviceWardIds: wardIdList(p.serviceWardIds),
     yearsExperience: numOrNull(p.yearsExperience),
     zaloPhone: str(p.zaloPhone),
     officeAddress: str(p.officeAddress),
@@ -159,6 +171,7 @@ export async function getPublicPersonalProfile(code: string): Promise<PublicPers
     return {
       headline: e.headline,
       serviceArea: e.serviceArea,
+      serviceWardIds: e.serviceWardIds,
       yearsExperience: e.yearsExperience,
       zaloPhone: e.zaloPhone,
       officeAddress: e.officeAddress,
@@ -186,7 +199,11 @@ export async function getPublicPersonalProfile(code: string): Promise<PublicPers
   }
 }
 
-/** Danh bạ môi giới: hồ sơ đã công khai + đã xác thực + hoàn thiện (trang /moi-gioi, sitemap) */
+/**
+ * Danh bạ môi giới: hồ sơ đã công khai + đã xác thực + hoàn thiện (trang /moi-gioi, trang chủ, sitemap).
+ * Backend đã xếp sẵn: điểm uy tín cao → Môi giới chuyên nghiệp → Môi giới xác thực → hồ sơ cập nhật gần nhất;
+ * nơi hiển thị giữ nguyên thứ tự này, không sắp xếp lại.
+ */
 export async function getPublicBrokerDirectory(): Promise<PublicBrokerCard[]> {
   try {
     const res = await nestFetch(`${getNestApiBaseUrl()}/personal-profile/public`, { cache: 'no-store' });
@@ -201,7 +218,10 @@ export async function getPublicBrokerDirectory(): Promise<PublicBrokerCard[]> {
         brokerLevel: Number(r.brokerLevel) || 0,
         headline: str(r.headline),
         serviceArea: str(r.serviceArea),
+        serviceWardIds: wardIdList(r.serviceWardIds),
+        officeAddress: str(r.officeAddress).trim(),
         yearsExperience: numOrNull(r.yearsExperience),
+        listingCount: Number(r.listingCount) || 0,
         updatedAt: strOrNull(r.updatedAt),
       }))
       .filter((r) => /^[A-Za-z0-9]{20}$/.test(r.publicCode) && r.fullname);

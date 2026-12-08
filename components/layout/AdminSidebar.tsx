@@ -60,6 +60,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
       { href: '/admin/listings', label: 'Tin người dùng đăng' },
       { href: '/admin/listings-scraped', label: 'Tin thu thập (cào)' },
       { href: '/admin/reports', label: 'Báo cáo vi phạm' },
+      { href: '/admin/location-checkins', label: 'Xác thực vị trí (GPS)' },
     ],
   },
   {

@@ -271,7 +271,7 @@ export function AdminBrokerVerificationDetail({
                   <KycImage label="Giấy tờ nhà / hợp đồng" fileKey={item.propertyDocKey} />
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">Người dùng không tải giấy tờ nhà (không bắt buộc).</p>
+                <p className="text-xs text-slate-500">Hồ sơ cũ không có giấy tờ đất / giấy chứng nhận kinh doanh — nên từ chối hoặc yêu cầu bổ sung.</p>
               )}
             </>
           ) : null}

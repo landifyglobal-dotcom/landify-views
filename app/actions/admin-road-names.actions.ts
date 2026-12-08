@@ -156,6 +156,8 @@ export async function getRoadNamesAction(params?: {
 export async function getDistinctRoadNamesByWardAction(
   wardId: string,
   status = 'active',
+  /** Khung bản đồ [west, south, east, north] — chỉ lấy đường cắt khung này */
+  bbox?: [number, number, number, number] | null,
 ): Promise<string[]> {
   const wid = String(wardId || '').trim();
   if (!wid) return [];
@@ -163,6 +165,12 @@ export async function getDistinctRoadNamesByWardAction(
   const qs = new URLSearchParams();
   qs.set('wardId', wid);
   if (status) qs.set('status', status);
+  if (bbox && bbox.length === 4 && bbox.every((n) => Number.isFinite(n))) {
+    qs.set('west', String(bbox[0]));
+    qs.set('south', String(bbox[1]));
+    qs.set('east', String(bbox[2]));
+    qs.set('north', String(bbox[3]));
+  }
 
   try {
     const response = await nestFetch(`${API}/distinct-names?${qs.toString()}`, {

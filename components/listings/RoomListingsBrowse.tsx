@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
+import { useListingFavorites } from '@/lib/use-listing-favorites';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBrowseScrollRestore } from './useBrowseScrollRestore';
 
 import {
@@ -75,7 +76,6 @@ function sliderPct(value: number) {
   return ((v - PRICE_SLIDER_MIN) / (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) * 100;
 }
 const LISTINGS_PAGE_SIZE = 6;
-const FAVORITES_STORAGE_KEY = 'landifi-map-favorites';
 
 function normalizeText(value: string): string {
   return value
@@ -128,6 +128,7 @@ export function RoomListingsBrowse({
   amenityFilterGroups,
   specialAmenityLabels,
   urlQuery = null,
+  afterListings = null,
 }: {
   listings?: SampleRoomListing[];
   /** Bộ lọc từ URL (?phuong=…&loai=…&gia=…) — vd bấm từ khoá ở trang chi tiết tin; có thì thay bộ lọc đã lưu */
@@ -136,6 +137,8 @@ export function RoomListingsBrowse({
   /** Từ admin amenity-catalog — nếu thiếu fallback hardcode */
   amenityFilterGroups?: Array<{ id: string; label: string; items: string[] }>;
   specialAmenityLabels?: string[];
+  /** Nội dung dựng sẵn ở server, hiện dưới danh sách tin (vd. mục Hồ sơ môi giới) */
+  afterListings?: ReactNode;
 }) {
   const ROOM_TYPES = useMemo(
     () => Array.from(new Set(listings.map((x) => x.roomType))).sort(),
@@ -303,8 +306,6 @@ export function RoomListingsBrowse({
         ? persistedBrowse.keyword
         : '',
   );
-  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const [favoritesReady, setFavoritesReady] = useState(false);
   const roomTypeSelectRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -325,34 +326,12 @@ export function RoomListingsBrowse({
     };
   }, [showRoomTypeSelect]);
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown;
-        if (Array.isArray(parsed)) {
-          setFavoriteIds(parsed.filter((id): id is string => typeof id === 'string'));
-        }
-      }
-    } catch {
-      // ignore
-    } finally {
-      setFavoritesReady(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!favoritesReady) return;
-    try {
-      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteIds));
-    } catch {
-      // ignore
-    }
-  }, [favoriteIds, favoritesReady]);
-
+  // Lưu tin gắn với tài khoản (qua Nest → tính "lượt quan tâm"); khách bấm lưu sẽ được chuyển tới đăng nhập
+  const { favoriteIds, toggleFavorite: toggleFavoriteRaw } =
+    useListingFavorites(isLoggedIn);
   const toggleFavorite = useCallback((id: string) => {
-    setFavoriteIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }, []);
+    toggleFavoriteRaw(id);
+  }, [toggleFavoriteRaw]);
 
   const priceMaxUnbounded = priceMax >= PRICE_UNBOUNDED;
   const priceLabel =
@@ -693,7 +672,7 @@ export function RoomListingsBrowse({
                   <NavDropdown
                     key={link.href}
                     link={link}
-                    className="rounded-lg py-2 pl-3 pr-1 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    className="rounded-lg py-2 pl-2 pr-1 text-[13px] font-semibold whitespace-nowrap text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:pl-3 lg:text-sm"
                   />
                 );
               }
@@ -701,7 +680,7 @@ export function RoomListingsBrowse({
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  className={`rounded-lg px-2 py-2 text-[13px] font-semibold whitespace-nowrap transition lg:px-3 lg:text-sm ${
                     active
                       ? 'bg-[#CCFBF1] text-[#115E59]'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -1320,6 +1299,8 @@ export function RoomListingsBrowse({
             </button>
           </div>
         )}
+
+        {afterListings}
       </main>
 
       <SiteFooterConnected note="Danh sách tin đăng phòng trọ tại Cần Thơ." />

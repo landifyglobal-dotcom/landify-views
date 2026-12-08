@@ -11,6 +11,7 @@ export function NavDropdown({
   className,
   active = false,
   align = 'center',
+  currentPath,
 }: {
   link: MarketingNavLink;
   /** Class của chữ mục menu — giống các mục thường trong cùng thanh menu */
@@ -18,6 +19,8 @@ export function NavDropdown({
   active?: boolean;
   /** Vị trí menu con so với mục: giữa (menu ngang) hoặc mép phải (menu gọn trên điện thoại) */
   align?: 'center' | 'right';
+  /** Đường dẫn trang đang xem — mục con khớp được tô nổi (menu dạng danh sách) */
+  currentPath?: string;
 }) {
   const children = link.children ?? [];
   // Mục chính nổi bật ở đầu; không đánh dấu mục nào → coi mục đầu tiên là chính
@@ -59,8 +62,48 @@ export function NavDropdown({
           align === 'right' ? 'max-sm:fixed max-sm:inset-x-3 max-sm:top-14 sm:right-0' : 'left-1/2 -translate-x-1/2',
         )}
       >
-        <div className="w-full rounded-2xl sm:w-[19rem] bg-white p-2 text-left shadow-[0_16px_40px_rgba(15,23,42,0.16)] ring-1 ring-slate-200">
-          {primary.map((c) => (
+        <div className="w-full rounded-2xl sm:w-[19rem] bg-white p-2 text-left whitespace-normal shadow-[0_16px_40px_rgba(15,23,42,0.16)] ring-1 ring-slate-200">
+          {link.menu === 'list' ? (
+            <ul className="space-y-1">
+              {children.map((c) => {
+                const current = currentPath === c.href;
+                return (
+                  <li key={c.href}>
+                    <Link
+                      href={c.href}
+                      aria-current={current ? 'page' : undefined}
+                      className={cn(
+                        'group/item flex items-start gap-3 rounded-xl p-2.5 transition hover:bg-slate-50',
+                        current && 'bg-[#F0FDFA] ring-1 ring-[#CCFBF1] hover:bg-[#F0FDFA]',
+                      )}
+                    >
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-lg"
+                        aria-hidden
+                      >
+                        {c.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#115E59]">{c.label}</span>
+                          <span
+                            className="text-sm font-bold text-[#115E59] opacity-0 transition group-hover/item:translate-x-0.5 group-hover/item:opacity-100"
+                            aria-hidden
+                          >
+                            →
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-snug font-normal text-slate-600">
+                          {c.description}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {link.menu === 'list' ? null : primary.map((c) => (
             <Link
               key={c.href}
               href={c.href}
@@ -86,7 +129,7 @@ export function NavDropdown({
               </span>
             </Link>
           ))}
-          {secondary.length ? (
+          {link.menu !== 'list' && secondary.length ? (
             <>
               <p className="mt-2 px-2 pb-1 text-[10px] font-bold tracking-[0.12em] text-slate-400 uppercase">
                 Bản đồ bổ trợ

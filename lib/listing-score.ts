@@ -36,8 +36,15 @@ export type ListingScoreInput = {
   area?: number;
   wardId?: number;
   roomTypeName?: string;
+  /** Cung đường + hẻm / mặt tiền + vị trí → so giá với tin tương đương */
+  roadNameId?: string;
+  street?: string;
+  latitude?: number;
+  longitude?: number;
   imageCount?: number;
   hasVideo?: boolean;
+  /** Link YouTube / TikTok — backend tính như có video */
+  videoLinkCount?: number;
   electricityPrice?: number;
   waterPrice?: number;
   serviceFee?: number;
@@ -47,8 +54,11 @@ export type ListingScoreInput = {
   amenityCount?: number;
 };
 
-/** Tiêu chí hệ thống chưa thu thập dữ liệu — hiện "Sắp có", không tính là việc người đăng cần làm */
-export const NOT_YET_COLLECTED = new Set(['gps_checkin', 'media_fresh']);
+/**
+ * Tiêu chí hệ thống chưa thu thập dữ liệu — hiện "Sắp có", không tính là việc người đăng cần làm.
+ * gps_checkin đã có (nút "Xác thực vị trí" ở trang chi tiết tin, 2026-12-04) nên không còn ở đây.
+ */
+export const NOT_YET_COLLECTED = new Set(['media_fresh']);
 
 /** Bước của form chứa trường liên quan (để nút "Sửa" nhảy tới đúng chỗ) */
 export const ITEM_STEP: Record<string, number> = {
@@ -64,7 +74,7 @@ export const ITEM_STEP: Record<string, number> = {
 
 /** Gợi ý hành động ngắn cho từng tiêu chí chưa đạt */
 export const ITEM_TIP: Record<string, string> = {
-  video: 'Thêm 1 video quay thực tế căn phòng',
+  video: 'Thêm video quay thực tế căn phòng (tải lên hoặc link YouTube / TikTok)',
   images: 'Đăng từ 6 ảnh thật trở lên',
   price_band: 'Kiểm tra lại giá thuê so với khu vực',
   utilities: 'Nhập đủ giá điện, nước và phí dịch vụ (0 nếu miễn phí)',
@@ -72,6 +82,7 @@ export const ITEM_TIP: Record<string, string> = {
   length: 'Viết mô tả từ 150 đến 500 từ',
   amenities: 'Chọn tiện ích / nội thất hoặc nêu tiện ích xung quanh trong mô tả',
   clean: 'Bỏ từ câu view ("giá sốc", "rẻ nhất"…) và hạn chế viết HOA',
+  gps_checkin: 'Lưu tin, rồi mở trang chi tiết tin và bấm "Xác thực vị trí" khi đang ở phòng',
 };
 
 
@@ -102,7 +113,7 @@ export function htmlToText(html: string): string {
  */
 export function readListingScoreInput(
   form: HTMLFormElement,
-  media: { imageCount: number; hasVideo: boolean; listingId?: string | null },
+  media: { imageCount: number; hasVideo: boolean; videoLinkCount?: number; listingId?: string | null },
 ): ListingScoreInput {
   const fd = new FormData(form);
   const wardRaw = String(fd.get('wardId') ?? '').trim();
@@ -115,8 +126,13 @@ export function readListingScoreInput(
     area: num(fd, 'area'),
     wardId: /^\d+$/.test(wardRaw) ? Number(wardRaw) : undefined,
     roomTypeName: String(fd.get('roomType') ?? '').trim() || undefined,
+    roadNameId: /^\d+$/.test(String(fd.get('roadNameId') ?? '').trim()) ? String(fd.get('roadNameId')).trim() : undefined,
+    street: String(fd.get('street') ?? '').trim() || undefined,
+    latitude: num(fd, 'lat'),
+    longitude: num(fd, 'lng'),
     imageCount: media.imageCount,
     hasVideo: media.hasVideo,
+    videoLinkCount: media.videoLinkCount ?? 0,
     electricityPrice: num(fd, 'electricPrice'),
     waterPrice: num(fd, 'waterPrice'),
     serviceFee: num(fd, 'serviceFee'),

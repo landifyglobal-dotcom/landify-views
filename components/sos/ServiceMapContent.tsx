@@ -1,5 +1,4 @@
 import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
-import { getPublicNearbyPlacesForMap } from '@/app/actions/nearby-places.actions';
 import { getSupportContactsAction, getSupportContactTypesAction } from '@/app/actions/support-contacts.actions';
 import { RoomListingsMap } from '@/components/maps/RoomListingsMap';
 import { getAccessToken } from '@/lib/cookies';
@@ -33,10 +32,9 @@ async function ServiceMapData({
   autoLocate: boolean;
 }) {
   const isLoggedIn = Boolean(getAccessToken());
-  const [allTypes, { items }, utilities, amenityFilters, account] = await Promise.all([
+  const [allTypes, { items }, amenityFilters, account] = await Promise.all([
     getSupportContactTypesAction(),
     getSupportContactsAction({}),
-    getPublicNearbyPlacesForMap({ maxItems: 2000 }),
     getAmenityFilterGroupsForPublic(),
     isLoggedIn ? loadMapAccount() : Promise.resolve(null),
   ]);
@@ -46,7 +44,6 @@ async function ServiceMapData({
   return (
     <RoomListingsMap
       listings={NO_LISTINGS}
-      utilities={utilities}
       isLoggedIn={isLoggedIn}
       amenityFilterGroups={amenityFilters.groups}
       specialAmenityLabels={amenityFilters.specialLabels}

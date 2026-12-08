@@ -18,7 +18,7 @@ export const BROKER_STATUS_TONE: Record<BrokerVerificationStatus, string> = {
 
 export const BROKER_LEVEL_LABEL: Record<number, string> = {
   0: 'Chưa xác thực',
-  1: 'Môi giới',
+  1: 'Môi giới xác minh',
   2: 'Môi giới chuyên nghiệp',
 };
 

@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { RoomListingsBrowse } from '@/components/listings/RoomListingsBrowse';
 import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
 import { getPublicListings } from '@/app/actions/user-listings.actions';
+import { getPublicBrokerDirectory } from '@/app/actions/personal-profile.actions';
+import { BrokerProfilesSection } from '@/components/listings/BrokerProfilesSection';
 import { getAccessToken } from '@/lib/cookies';
 import { describeBrowseQuery, parseBrowseUrlQuery } from '@/lib/listing-keywords';
 
@@ -23,9 +25,10 @@ export function generateMetadata({ searchParams }: PageProps): Metadata {
 }
 
 export default async function TinDangTroPage({ searchParams }: PageProps) {
-  const [listings, amenityFilters] = await Promise.all([
+  const [listings, amenityFilters, brokers] = await Promise.all([
     getPublicListings({ limit: 100 }),
     getAmenityFilterGroupsForPublic(),
+    getPublicBrokerDirectory(),
   ]);
   const isLoggedIn = Boolean(getAccessToken());
   const samples = listings.map((item) => {
@@ -55,6 +58,7 @@ export default async function TinDangTroPage({ searchParams }: PageProps) {
         amenityFilterGroups={amenityFilters.groups}
         specialAmenityLabels={amenityFilters.specialLabels}
         urlQuery={parseBrowseUrlQuery(searchParams)}
+        afterListings={<BrokerProfilesSection brokers={brokers} />}
       />
     </>
   );

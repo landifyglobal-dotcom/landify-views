@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { previewListingScoreAction } from '@/app/actions/listing-score.actions';
+import {
+  getSavedListingScoreAction,
+  previewListingScoreAction,
+  type SavedListingScore,
+} from '@/app/actions/listing-score.actions';
 import {
   ITEM_STEP,
   ITEM_TIP,
@@ -25,13 +29,20 @@ const POLL_MS = 1200;
 /** Chờ người đăng ngừng gõ rồi mới chấm */
 const DEBOUNCE_MS = 700;
 
+/** Làm mới điểm đã lưu (job chấm lại chạy mỗi phút sau khi lưu tin) */
+const SAVED_REFRESH_MS = 30_000;
+
 const STEP_NAMES: Record<number, string> = { 1: 'Thông tin phòng', 2: 'Địa chỉ', 3: 'Ảnh & đăng tin' };
 
 type Props = {
   formRef: RefObject<HTMLFormElement | null>;
   imageCount: number;
   hasVideo: boolean;
+  /** Số link YouTube / TikTok — tính như có video */
+  videoLinkCount?: number;
   listingId?: string | null;
+  /** Form sửa tin: hiện điểm đã lưu và chênh lệch với điểm đang soạn */
+  showSaved?: boolean;
   currentStep: number;
   /** Cho phép nhảy tới bước này (đăng mới: chỉ bước đã qua; sửa tin: mọi bước) */
   canJumpTo: (step: number) => boolean;
@@ -42,15 +53,26 @@ type Props = {
  * Thanh điểm chất lượng tin — chấm nháp theo thời gian thực khi đang soạn tin (không lưu gì).
  * Tiêu chí hệ thống chưa thu thập (vị trí khi đăng, ngày chụp ảnh) hiện "Sắp có", không tính là việc cần làm.
  */
-export function ListingQualityMeter({ formRef, imageCount, hasVideo, listingId, currentStep, canJumpTo, onJump }: Props) {
+export function ListingQualityMeter({
+  formRef,
+  imageCount,
+  hasVideo,
+  videoLinkCount = 0,
+  listingId,
+  showSaved = false,
+  currentStep,
+  canJumpTo,
+  onJump,
+}: Props) {
   const [result, setResult] = useState<ListingScoreResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState<SavedListingScore | null>(null);
   const lastKey = useRef<string>('');
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mediaRef = useRef({ imageCount, hasVideo, listingId });
-  mediaRef.current = { imageCount, hasVideo, listingId };
+  const mediaRef = useRef({ imageCount, hasVideo, videoLinkCount, listingId });
+  mediaRef.current = { imageCount, hasVideo, videoLinkCount, listingId };
 
   useEffect(() => {
     const run = async (input: ReturnType<typeof readListingScoreInput>) => {
@@ -81,7 +103,28 @@ export function ListingQualityMeter({ formRef, imageCount, hasVideo, listingId, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formRef]);
 
+  // Điểm đã lưu: tải khi mở form, đổi tin, và làm mới định kỳ (điểm chính thức được chấm lại sau khi lưu)
+  useEffect(() => {
+    if (!showSaved || !listingId) {
+      setSaved(null);
+      return;
+    }
+    let alive = true;
+    const load = async () => {
+      if (document.visibilityState === 'hidden') return;
+      const s = await getSavedListingScoreAction(listingId);
+      if (alive && s) setSaved(s);
+    };
+    void load();
+    const iv = setInterval(() => void load(), SAVED_REFRESH_MS);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+    };
+  }, [showSaved, listingId]);
+
   const score = result?.score ?? 0;
+  const delta = saved && result ? Math.round(score) - Math.round(saved.score) : null;
   const tone = scoreTone(score);
   const actionable = (result?.groups ?? [])
     .flatMap((g) => g.items)
@@ -111,6 +154,19 @@ export function ListingQualityMeter({ formRef, imageCount, hasVideo, listingId, 
             <p className="min-w-0 text-[13px] font-semibold leading-tight text-slate-800">
               Điểm chất lượng tin
               {result ? <span className={`ml-1.5 whitespace-nowrap font-semibold ${tone.text}`}>· {tone.label}</span> : null}
+              {saved ? (
+                <span
+                  className="ml-1.5 whitespace-nowrap rounded-md bg-slate-100 px-1.5 py-0.5 align-middle text-[11px] font-medium text-slate-600"
+                  title={`Điểm chính thức đã lưu, chấm lúc ${new Date(saved.scoredAt ?? '').toLocaleString('vi-VN')}`}
+                >
+                  Đã lưu {Math.round(saved.score)}
+                  {delta != null && delta !== 0 ? (
+                    <span className={`ml-1 font-semibold ${delta > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {delta > 0 ? `+${delta}` : delta}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
             </p>
             <span className="shrink-0 text-[11px] text-slate-400" aria-live="polite">
               {loading ? (
@@ -193,6 +249,7 @@ export function ListingQualityMeter({ formRef, imageCount, hasVideo, listingId, 
                     currentStep={currentStep}
                     canJumpTo={canJumpTo}
                     onJump={onJump}
+                    listingId={listingId}
                   />
                 ))}
               </ul>
@@ -204,7 +261,7 @@ export function ListingQualityMeter({ formRef, imageCount, hasVideo, listingId, 
             </p>
           ) : null}
           <p className="text-[11px] leading-snug text-slate-400 sm:col-span-2">
-            Điểm chỉ là chấm thử trên nội dung đang nhập; điểm chính thức được tính lại sau khi lưu tin.
+            Điểm chỉ là chấm thử trên nội dung đang nhập; điểm chính thức được tính lại sau khi lưu tin (thường trong vòng 1 phút) — khi đó số “Đã lưu” sẽ cập nhật.
           </p>
         </div>
       ) : null}
@@ -217,11 +274,13 @@ function ScoreRow({
   currentStep,
   canJumpTo,
   onJump,
+  listingId,
 }: {
   item: ListingScoreItem;
   currentStep: number;
   canJumpTo: (step: number) => boolean;
   onJump: (step: number) => void;
+  listingId?: string | null;
 }) {
   const soon = NOT_YET_COLLECTED.has(item.code);
   const step = ITEM_STEP[item.code];
@@ -244,11 +303,21 @@ function ScoreRow({
         ) : item.note ? (
           <span className="block text-[11px] text-slate-400">{item.note}</span>
         ) : null}
+        {!item.met && item.code === 'gps_checkin' && listingId ? (
+          <a
+            href={`/dashboard/tin-dang/${listingId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-0.5 block text-left text-[11px] font-semibold text-teal-700 underline-offset-2 hover:underline"
+          >
+            Mở trang chi tiết để xác thực vị trí (tab mới)
+          </a>
+        ) : null}
         {jumpable ? (
           <button
             type="button"
             onClick={() => onJump(step)}
-            className="mt-0.5 text-[11px] font-semibold text-teal-700 underline-offset-2 hover:underline"
+            className="mt-0.5 block text-left text-[11px] font-semibold text-teal-700 underline-offset-2 hover:underline"
           >
             Sửa ở bước “{STEP_NAMES[step] ?? step}”
           </button>

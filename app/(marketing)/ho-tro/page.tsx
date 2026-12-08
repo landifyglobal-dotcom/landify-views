@@ -62,7 +62,7 @@ export default function SupportPage() {
             />
           </Link>
 
-          <nav className="ml-2 hidden flex-1 items-center justify-center gap-6 text-sm font-semibold md:flex lg:gap-8">
+          <nav className="ml-2 hidden flex-1 items-center justify-center gap-3 text-[13px] font-semibold whitespace-nowrap md:flex lg:gap-6 lg:text-sm xl:gap-8">
             {NAV_LINKS.map((link) => {
               const active = link.href === '/ho-tro';
               if (link.children) {

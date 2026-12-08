@@ -31,8 +31,10 @@ export const PRIVACY_OPTIONS: Array<{ level: PrivacyLevel; title: string; hint: 
   { level: 2, title: 'Chỉ hiện tên đường', hint: 'Ẩn số nhà & hẻm, ghim ước tính trong khu vực' },
 ];
 
-export const PRIVACY_PUBLIC_NOTE =
-  'Vị trí ước tính trên tuyến đường — liên hệ người đăng để xem địa chỉ chính xác.';
+/** Tiêu đề + nội dung ghi chú tin ẩn vị trí (panel chi tiết hiển thị tách hai phần) */
+export const PRIVACY_NOTE_TITLE = 'Toạ độ ngẫu nhiên';
+export const PRIVACY_NOTE_BODY = 'Liên hệ môi giới để được xem phòng trực tiếp.';
+export const PRIVACY_PUBLIC_NOTE = 'Toạ độ ngẫu nhiên, liên hệ môi giới để được xem phòng trực tiếp.';
 
 export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6_371_000;

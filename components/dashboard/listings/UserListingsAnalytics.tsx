@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { ListingThumb } from '@/components/dashboard/listings/ListingThumb';
 import {
   Area,
@@ -14,8 +15,23 @@ import {
   YAxis,
 } from 'recharts';
 import type { MyListingEngagementStats } from '@/app/actions/user-listings.actions';
+import { CAN_THO_WARDS_NEW } from '@/lib/can-tho-admin-units';
 
 const DAY_OPTIONS = [7, 14, 30, 90] as const;
+
+/** Tên xã / phường: ưu tiên theo mã (ward_id) của tin; không có thì theo tên đã lưu ("Ninh Kiều" → "Phường Ninh Kiều") */
+const WARD_BY_ID = new Map<string, string>(CAN_THO_WARDS_NEW.map((w) => [w.id, w.fullName]));
+const WARD_FULL_NAME = new Map<string, string>();
+for (const w of CAN_THO_WARDS_NEW) {
+  WARD_FULL_NAME.set(w.name, WARD_FULL_NAME.has(w.name) ? '' : w.fullName);
+}
+function wardLabel(wardId?: string | null, name?: string) {
+  const byId = wardId ? WARD_BY_ID.get(String(wardId)) : undefined;
+  if (byId) return byId;
+  const n = (name || '').trim();
+  if (!n) return 'Không rõ';
+  return WARD_FULL_NAME.get(n) || n;
+}
 
 function formatNumber(n: number) {
   return (Number(n) || 0).toLocaleString('vi-VN');
@@ -130,6 +146,10 @@ export function UserListingsAnalytics({
   /** listingId → ảnh đại diện (từ danh sách tin của người đăng) */
   covers?: Record<string, string | undefined>;
 }) {
+  // false: tin được xem nhiều nhất · true: tin mới đăng nhất (kèm lượt xem trong kỳ)
+  const [showLatest, setShowLatest] = useState(false);
+  const listItems = (showLatest ? stats?.latestListings : stats?.topListings) || [];
+
   const chartData = (stats?.series || []).map((p) => ({
     name: formatDayLabel(p.date),
     views: p.views,
@@ -266,9 +286,9 @@ export function UserListingsAnalytics({
           barClass="bg-amber-500/80"
         />
         <BucketBars
-          title="Lượt xem theo khu vực"
-          items={(stats?.views.byDistrict || []).map((r) => ({
-            label: r.districtName || r.label || 'Không rõ',
+          title="Lượt xem theo xã / phường"
+          items={(stats?.views.byWard || []).map((r) => ({
+            label: wardLabel(r.wardId, r.wardName || r.label),
             count: r.count,
           }))}
           barClass="bg-emerald-500/80"
@@ -277,13 +297,24 @@ export function UserListingsAnalytics({
 
       <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
         <h3 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-          Tin được xem nhiều nhất ({days} ngày)
+          {showLatest ? `Tin mới nhất — lượt xem (${days} ngày)` : `Tin được xem nhiều nhất (${days} ngày)`}
         </h3>
-        {(stats?.topListings || []).length === 0 ? (
-          <p className="mt-3 text-xs text-slate-400">Chưa có dữ liệu lượt xem trong kỳ.</p>
+        <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+          <input
+            type="checkbox"
+            checked={showLatest}
+            onChange={(e) => setShowLatest(e.target.checked)}
+            className="accent-teal-700"
+          />
+          Xem lượt xem của các tin mới nhất
+        </label>
+        {listItems.length === 0 ? (
+          <p className="mt-3 text-xs text-slate-400">
+            {showLatest ? 'Chưa có tin nào.' : 'Chưa có dữ liệu lượt xem trong kỳ.'}
+          </p>
         ) : (
           <ol className="mt-3 divide-y divide-slate-100">
-            {(stats?.topListings || []).map((item, idx) => (
+            {listItems.map((item, idx) => (
               <li key={item.listingId} className="flex items-center gap-3 py-2.5">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">
                   {idx + 1}
@@ -300,6 +331,11 @@ export function UserListingsAnalytics({
                 >
                   {item.title}
                 </Link>
+                {showLatest && item.createdAt ? (
+                  <span className="hidden shrink-0 text-[11px] text-slate-400 sm:inline">
+                    Đăng {new Date(item.createdAt).toLocaleDateString('vi-VN')}
+                  </span>
+                ) : null}
                 <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">
                   {formatNumber(item.views)} lượt
                 </span>

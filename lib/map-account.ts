@@ -24,6 +24,10 @@ export type MapAccount = {
   usedListings: number | null;
   maxListings: number | null;
   unreadNotifications: number;
+  /** Môi giới đã xác minh (cấp ≥ 1) — được chia sẻ hồ sơ cá nhân */
+  isBroker: boolean;
+  /** Trang tin công khai của chính người đăng (/moi-gioi/... hoặc /nguoi-dang/...) — null khi chưa có mã */
+  posterPagePath: string | null;
 };
 
 /** Các mục tài khoản mở dạng modal ngay trên /maps (cần đăng nhập, nạp dữ liệu từ server). */

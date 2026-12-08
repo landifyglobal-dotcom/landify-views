@@ -51,7 +51,7 @@ const SECTION_META: Record<
   broker: {
     title: 'Xác thực Chủ nhà / Môi giới',
     short: 'Xác thực',
-    hint: 'Khách lẻ → Chủ nhà hoặc Môi giới: nộp CCCD, giấy tờ để được duyệt',
+    hint: 'Khách lẻ → Chủ nhà (CCCD + giấy tờ đất / GCN kinh doanh) hoặc Môi giới (CCCD): nộp hồ sơ để được duyệt',
     // Xem / nộp ngay trong modal — không mở trang quản lý
     fullPageHref: '',
   },

@@ -86,9 +86,15 @@ export type NestListing = {
   isActive?: boolean;
   rejectionReason?: string | null;
   isVerified?: boolean;
+  /** GPS check-in tại phòng (gis database/043) */
+  isLocationVerified?: boolean;
+  locationVerifiedAt?: string | Date | null;
   vipLevel?: number | null;
   viewCount?: number | null;
   renewalCount?: number | null;
+  /** Điểm chất lượng tin & uy tín người đăng (gis database/039) */
+  qualityScore?: number | string | null;
+  posterReputation?: number | string | null;
   approvedBy?: string | number | null;
   approvedAt?: string | Date | null;
   refreshedAt?: string | Date | null;
@@ -99,6 +105,9 @@ export type NestListing = {
   updatedAt?: string | Date;
   /** user | scraped */
   source?: string | null;
+  /** Xoá mềm: chủ tin đã xoá (chỉ API quản trị trả về) */
+  deletedAt?: string | Date | null;
+  deletedBy?: string | number | null;
   externalId?: string | null;
   sourceUrl?: string | null;
   scrapedAt?: string | Date | null;
@@ -151,7 +160,9 @@ function asPosterType(raw?: string | null): RoomListingPosterType {
   if (raw === 'moi_gioi' || raw === 'broker') return 'moi_gioi';
   if (raw === 'dang_thue') return 'dang_thue';
   if (raw === 'khach') return 'khach';
-  return 'chu_nha';
+  // Chủ nhà chỉ khi tin đã được gắn nhãn sau xác thực giấy tờ; thiếu / không rõ → Khách lẻ
+  if (raw === 'chu_nha') return 'chu_nha';
+  return 'khach';
 }
 
 function readExtra(props?: NestListingProperty | null) {
@@ -262,6 +273,7 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
     roadName,
     street: extra.street ? String(extra.street) : undefined,
     houseNumber: extra.houseNumber ? String(extra.houseNumber) : undefined,
+    roomCode: extra.roomCode ? String(extra.roomCode) : undefined,
     address,
     lat: asNumber(row.latitude, CAN_THO_MAP_CENTER.lat),
     lng: asNumber(row.longitude, CAN_THO_MAP_CENTER.lng),
@@ -285,6 +297,8 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
     serviceFee: asNumber(props?.serviceFee),
     posterType: asPosterType(row.posterType),
     verifiedBroker: asPosterType(row.posterType) === 'moi_gioi' || Boolean(row.isVerified),
+    locationVerified: row.isLocationVerified === true || undefined,
+    locationVerifiedAt: row.isLocationVerified && row.locationVerifiedAt ? asIso(row.locationVerifiedAt) : null,
     description: stripListingDescription(row.description?.trim() || row.title?.trim() || ''),
     ...(hasListingDescriptionFormat(row.description) ? { descriptionRich: row.description!.trim() } : {}),
     images,
@@ -325,6 +339,10 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
         : null,
     ownerBrokerLevel:
       Number(row.ownerBrokerLevel) === 1 || Number(row.ownerBrokerLevel) === 2 ? Number(row.ownerBrokerLevel) : 0,
+    renewalCount: Math.max(0, Math.floor(Number(row.renewalCount) || 0)),
+    refreshedAt: row.refreshedAt ? asIso(row.refreshedAt) : null,
+    qualityScore: Number.isFinite(Number(row.qualityScore)) ? Number(row.qualityScore) : 0,
+    posterReputation: Number.isFinite(Number(row.posterReputation)) ? Number(row.posterReputation) : 50,
     nearby,
     listingSource: normalizeListingSource(row.source),
     externalId: row.externalId != null ? String(row.externalId) : null,
@@ -357,13 +375,13 @@ export function mapNestListingToSample(row: NestListing): SampleRoomListing {
   const {
     status: _s,
     createdAt: _c,
-    updatedAt: _u,
     coverImage: _ci,
     imageItems: _ii,
     isNewlyBuilt: _nb,
     mapPriority: _mp,
     street: _st,
     houseNumber: _hn,
+    roomCode: _rc,
     requestedPrivacyLevel: _rpl,
     locationMismatch: _lm,
     locationMismatchDetail: _lmd,

@@ -8,7 +8,8 @@ export type SystemSettingGroupId =
   | 'contact'
   | 'billing'
   | 'scoring'
-  | 'location_privacy';
+  | 'location_privacy'
+  | 'anti_repost';
 
 export type SystemSettingField = {
   key: string;
@@ -501,9 +502,43 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         type: 'int',
         defaultValue: 40,
         label: 'Biên độ giá hợp lý (%)',
-        hint: 'Giá / m² trong ±X% so với trung bình cùng phường, cùng loại phòng (180 ngày) thì đạt.',
+        hint: 'Giá / m² trong ±X% so với TRUNG VỊ của tin tương đương (cùng loại phòng, hẻm / mặt tiền, diện tích gần bằng; cùng đường → cùng phường → lân cận) thì đạt.',
         min: 1,
         max: 500,
+      },
+      {
+        key: 'scoring_price_min_comparables',
+        type: 'int',
+        defaultValue: 5,
+        label: 'So giá: số tin tương đương tối thiểu',
+        hint: 'Tin tương đương = cùng loại phòng, cùng hẻm / mặt tiền, diện tích gần bằng. Ít hơn → không đánh giá giá.',
+        min: 2,
+        max: 100,
+      },
+      {
+        key: 'scoring_price_area_band_pct',
+        type: 'int',
+        defaultValue: 40,
+        label: 'So giá: diện tích tương đương chênh tối đa (%)',
+        min: 5,
+        max: 200,
+      },
+      {
+        key: 'scoring_price_nearby_radius_m',
+        type: 'int',
+        defaultValue: 2000,
+        label: 'So giá: bán kính lân cận (m)',
+        hint: 'Thứ tự tìm tin so sánh: cùng cung đường → cùng phường → trong bán kính này.',
+        min: 200,
+        max: 20000,
+      },
+      {
+        key: 'scoring_price_window_days',
+        type: 'int',
+        defaultValue: 180,
+        label: 'So giá: chỉ dùng tin đăng / làm mới trong (ngày)',
+        min: 7,
+        max: 730,
       },
       {
         key: 'scoring_dup_max_distance_m',
@@ -551,6 +586,77 @@ export const SYSTEM_SETTING_GROUPS: SystemSettingGroup[] = [
         defaultValue: true,
         label: 'Buộc công khai vị trí khi báo cáo sai địa chỉ được xác minh',
       },
+    ],
+  },
+  {
+    // Khoá & mặc định khớp nestjs-gis-ms apps/common/anti-repost.constant.ts
+    id: 'anti_repost',
+    title: 'Chống xoá tin đăng lại',
+    description:
+      'Phát hiện người đăng xoá tin rồi đăng lại cùng phòng (địa chỉ, mã phòng, ảnh trùng) để lên đầu trang; trừ điểm uy tín luỹ tiến và khoá đăng tin khi tái phạm.',
+    fields: [
+      { key: 'anti_repost_enabled', type: 'bool', defaultValue: true, label: 'Bật kiểm tra xoá tin đăng lại' },
+      {
+        key: 'anti_repost_cooldown_days',
+        type: 'int',
+        defaultValue: 14,
+        label: 'Thời gian đóng băng sau khi xoá / hết hạn (ngày)',
+        hint: 'Đăng tin trùng tin đã xoá hoặc hết hạn trong khoảng này bị coi là đăng lại.',
+        min: 1,
+        max: 365,
+      },
+      {
+        key: 'anti_repost_image_similarity',
+        type: 'decimal',
+        defaultValue: 0.6,
+        label: 'Tỉ lệ ảnh trùng để coi là cùng phòng (0.1 – 1)',
+        hint: '0.6 = từ 60% ảnh của tin mới giống ảnh tin cũ.',
+        min: 0.1,
+        max: 1,
+        step: 0.05,
+      },
+      {
+        key: 'anti_repost_hamming_max',
+        type: 'int',
+        defaultValue: 5,
+        label: 'Độ lệch pHash tối đa giữa 2 ảnh giống nhau (bit)',
+        hint: '0 = chỉ ảnh giống hệt; 5 = chịu được nén lại, đổi cỡ, chỉnh sáng nhẹ. Trên 10 dễ nhầm ảnh khác.',
+        min: 0,
+        max: 20,
+      },
+      {
+        key: 'anti_repost_inherit_old_timestamp',
+        type: 'bool',
+        defaultValue: true,
+        label: 'Tin đăng lại giữ ngày đăng của tin cũ (không được đẩy lên đầu)',
+      },
+      {
+        key: 'anti_repost_cross_account',
+        type: 'bool',
+        defaultValue: true,
+        label: 'Kiểm tra chéo tài khoản (cùng SĐT / CCCD)',
+      },
+      {
+        key: 'anti_repost_link_by_device',
+        type: 'bool',
+        defaultValue: false,
+        label: 'Liên kết tài khoản theo thiết bị đăng nhập',
+        hint: 'Tắt mặc định — máy dùng chung (quán net, gia đình) dễ phạt nhầm.',
+      },
+      { key: 'anti_repost_first_offense_points', type: 'decimal', defaultValue: 3, label: 'Điểm trừ vi phạm lần 1', min: 0, max: 100, step: 0.5 },
+      { key: 'anti_repost_repeat_multiplier', type: 'decimal', defaultValue: 2, label: 'Hệ số nhân khi tái phạm', min: 1, max: 10, step: 0.5 },
+      { key: 'anti_repost_severe_points', type: 'decimal', defaultValue: 10, label: 'Điểm trừ khi vi phạm nặng (bị khoá)', min: 0, max: 100, step: 0.5 },
+      { key: 'anti_repost_violation_window_days', type: 'int', defaultValue: 30, label: 'Cửa sổ đếm số lần vi phạm (ngày)', min: 1, max: 365 },
+      {
+        key: 'anti_repost_max_offenses_before_ban',
+        type: 'int',
+        defaultValue: 3,
+        label: 'Số lần vi phạm thì khoá đăng tin',
+        hint: 'Lần thứ N trong cửa sổ → trừ điểm nặng và khoá đăng tin.',
+        min: 2,
+        max: 20,
+      },
+      { key: 'anti_repost_temp_ban_days', type: 'int', defaultValue: 7, label: 'Số ngày khoá đăng tin', min: 1, max: 365 },
     ],
   },
 ];

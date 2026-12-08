@@ -1,22 +1,45 @@
 'use client';
 
-import { ListingCardThumbnails } from '@/components/listings/ListingCardThumbnails';
-import {
-  formatVnd,
-  POSTER_TYPE_LABEL,
-  type RoomListingPosterType,
-} from '@/lib/sample-room-listings';
+import { ListingBrowseCard } from '@/components/listings/ListingBrowseCard';
+import type { RoomListingPosterType, SampleRoomListing } from '@/lib/sample-room-listings';
 
-type ListingBrowseCardPreviewProps = {
+export type ListingBrowseCardPreviewProps = {
   title: string;
   price: number;
   area: number;
   roomType: string;
   images: string[];
   posterType?: RoomListingPosterType | string | null;
+  /** Địa chỉ hiển thị (ô "address" của form — có sau khi chọn ở bước Địa chỉ) */
+  address?: string;
+  amenities?: string[];
+  deposit?: number;
+  depositMonths?: number | null;
+  electricPrice?: number;
+  waterPrice?: number;
+  serviceFee?: number;
+  hasVideo?: boolean;
+  /** Người đăng là môi giới đã được xác thực (từ hồ sơ) → huy hiệu thay cho nhãn "Môi giới" */
+  verifiedBroker?: boolean;
+  /** Cấp xác thực: 1 Môi giới xác minh · 2 Môi giới chuyên nghiệp */
+  brokerLevel?: number;
+  /** Nhãn "thuộc tính đặc biệt" của hệ thống (Trọ mới xây, Ở ghép, Pass trọ…) */
+  specialLabelSet?: Set<string>;
 };
 
-/** Xem trước thẻ tin như trên trang /tin-dang-tro. */
+const POSTER_TYPES: RoomListingPosterType[] = ['chu_nha', 'moi_gioi', 'dang_thue', 'khach'];
+
+/** Hôm nay (+ offset ngày) dạng YYYY-MM-DD theo giờ máy */
+function dayString(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Xem trước thẻ tin ĐÚNG như trên trang Tin đăng (/tin-dang-tro): dùng chính ListingBrowseCard với dữ liệu đang nhập
+ * trong form. Khung `inert` khoá mọi tương tác (link, chia sẻ, yêu thích, báo cáo) vì tin chưa được lưu.
+ */
 export function ListingBrowseCardPreview({
   title,
   price,
@@ -24,51 +47,61 @@ export function ListingBrowseCardPreview({
   roomType,
   images,
   posterType,
+  address,
+  amenities = [],
+  deposit = 0,
+  depositMonths = null,
+  electricPrice = 0,
+  waterPrice = 0,
+  serviceFee = 0,
+  hasVideo = false,
+  verifiedBroker = false,
+  brokerLevel = 0,
+  specialLabelSet,
 }: ListingBrowseCardPreviewProps) {
-  const imageCount = images.filter((src) => src?.trim()).length;
-  const displayTitle = title.trim() || 'Tiêu đề tin đăng';
-  const posterLabel =
-    posterType && posterType in POSTER_TYPE_LABEL
-      ? POSTER_TYPE_LABEL[posterType as RoomListingPosterType]
-      : 'Chủ nhà';
+  const poster = POSTER_TYPES.includes(posterType as RoomListingPosterType)
+    ? (posterType as RoomListingPosterType)
+    : 'chu_nha';
+  const listing = {
+    id: 'preview',
+    title: title.trim() || 'Tiêu đề tin đăng',
+    price,
+    area,
+    roomType: roomType || 'Phòng đơn',
+    district: '',
+    ward: '',
+    address: address?.trim() || 'Địa chỉ hiển thị sau khi bạn chọn ở bước Địa chỉ',
+    lat: 0,
+    lng: 0,
+    amenities,
+    deposit,
+    depositMonths,
+    electricPrice,
+    waterPrice,
+    serviceFee,
+    posterType: poster,
+    description: '',
+    images: images.filter((src) => src?.trim()),
+    hasVideo,
+    verifiedBroker,
+    ownerBrokerLevel: brokerLevel,
+    postedAt: dayString(),
+    expiresAt: dayString(30),
+    contactName: '',
+    contactPhone: '',
+  } as unknown as SampleRoomListing;
 
   return (
     <div className="max-w-sm">
-      <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.04)]">
-        <div
-          className={`relative overflow-hidden bg-slate-200 ${
-            imageCount <= 1 ? 'h-40' : 'h-44'
-          }`}
-        >
-          <ListingCardThumbnails images={images} title={displayTitle} />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
-          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            <span className="rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-[#115E59]">
-              {roomType || 'Phòng đơn'}
-            </span>
-            <span className="rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
-              {posterLabel}
-            </span>
-          </div>
-          <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
-            <p className="text-lg font-bold tabular-nums text-white drop-shadow">
-              {price > 0 ? formatVnd(price) : '—'}
-              <span className="text-xs font-medium text-white/85">/tháng</span>
-            </p>
-            <p className="rounded-md bg-white/15 px-2 py-1 text-xs font-semibold text-white backdrop-blur">
-              {area > 0 ? `${area} m²` : '— m²'}
-            </p>
-          </div>
-        </div>
-        <div className="p-4">
-          <h3 className="font-display text-[15px] font-bold leading-snug tracking-[-0.01em] text-slate-900">
-            {displayTitle}
-          </h3>
-          <p className="mt-1.5 text-xs text-slate-500">
-            Bố cục ảnh theo số lượng ({imageCount || 0} ảnh) — giống trang Tin đăng
-          </p>
-        </div>
-      </article>
+      {/* inert: không focus / bấm được bên trong */}
+      <div {...({ inert: '' } as Record<string, string>)} aria-label="Xem trước thẻ tin đăng">
+        <ListingBrowseCard
+          listing={listing}
+          isFavorite={false}
+          specialLabelSet={specialLabelSet}
+          onToggleFavorite={() => undefined}
+        />
+      </div>
     </div>
   );
 }

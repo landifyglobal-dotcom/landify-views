@@ -3,6 +3,7 @@
  *   /moi-gioi/{ho-ten-khong-dau}-{maCaNhan20}   vd. /moi-gioi/dang-thi-kieu-my-E61BBFBC0ED8D2866E46
  * Link cũ /ho-so/{ma} và slug tên sai (đổi tên) → 301 về URL chuẩn (middleware).
  */
+import { CAN_THO_WARDS_NEW } from '@/lib/can-tho-admin-units';
 import { seoSlug } from '@/lib/map-seo';
 
 export const BROKER_DIRECTORY_PATH = '/moi-gioi';
@@ -23,6 +24,34 @@ export function brokerCodeFromSlug(slug: string): string | null {
   return code;
 }
 
+/** Tham số URL lọc danh bạ theo khu vực: /moi-gioi?khu-vuc=cai-rang */
+export const BROKER_AREA_PARAM = 'khu-vuc';
+
+type AreaWard = (typeof CAN_THO_WARDS_NEW)[number];
+
+/**
+ * Môi giới hoạt động ở xã/phường này: phường của tài khoản trùng, hoặc "khu vực hoạt động" tự khai
+ * (văn bản tự do, vd. "Ninh Kiều, Cái Răng") có nhắc tên xã/phường.
+ */
+export function brokerCoversWard(
+  b: { wardId?: string | null; serviceArea?: string | null; serviceWardIds?: string[] | null },
+  ward: AreaWard,
+): boolean {
+  if (b.wardId && String(b.wardId) === ward.id) return true;
+  if (b.serviceWardIds?.includes(ward.id)) return true;
+  const text = seoSlug(b.serviceArea || '');
+  return text ? `-${text}-`.includes(`-${ward.slug}-`) : false;
+}
+
+/** Các xã/phường có ít nhất một môi giới hoạt động, kèm số môi giới (nhiều → ít, rồi theo tên) */
+export function brokerAreaOptions(
+  brokers: Array<{ wardId?: string | null; serviceArea?: string | null; serviceWardIds?: string[] | null }>,
+) {
+  return CAN_THO_WARDS_NEW.map((ward) => ({ ward, count: brokers.filter((b) => brokerCoversWard(b, ward)).length }))
+    .filter((o) => o.count > 0)
+    .sort((a, b) => b.count - a.count || a.ward.name.localeCompare(b.ward.name, 'vi'));
+}
+
 export function brokerLevelText(level: number): string {
   return level >= 2 ? 'Môi giới chuyên nghiệp' : 'Môi giới đã xác thực';
 }
@@ -32,7 +61,7 @@ export const PROFILE_MISSING_LABEL: Record<string, string> = {
   fullname: 'Họ tên đầy đủ (trong Cài đặt → Thông tin)',
   avatar: 'Ảnh đại diện',
   headline: 'Chức danh / giới thiệu ngắn',
-  serviceArea: 'Khu vực hoạt động (hoặc địa chỉ xã/phường)',
+  serviceArea: 'Phường/xã trong mục Địa chỉ & liên hệ',
   contact: 'Số Zalo, hoặc bật hiển thị số điện thoại',
 };
 
