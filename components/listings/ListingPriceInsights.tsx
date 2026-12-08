@@ -434,8 +434,8 @@ export function ListingPriceInsights({ listing }: { listing: SampleRoomListing }
           : tab === 'area'
             ? `Giá trung bình ${scopeLabel} theo từng phường/xã — tin đang ở ${listing.ward || '—'}.`
             : `Giá trung bình theo cung đường tại ${scopeLabel}${
-                listing.roadName || listing.street
-                  ? ` — tin gắn “${listing.roadName || listing.street}”.`
+                listing.roadName
+                  ? ` — tin gắn “${listing.roadName}”.`
                   : ' — tin chưa gắn cung đường catalog.'
               }`}
       </p>
@@ -471,7 +471,7 @@ export function ListingPriceInsights({ listing }: { listing: SampleRoomListing }
           <PriceBarChart
             groups={activeStats?.groups || []}
             currentPrice={listing.price}
-            highlightKey={listing.roadNameId ?? listing.roadName ?? listing.street}
+            highlightKey={listing.roadNameId ?? listing.roadName}
             highlightBy={listing.roadNameId ? 'groupId' : 'groupLabel'}
           />
         </div>

@@ -460,7 +460,7 @@ export function AdminReportsPanel({
                                   accountId: ownerId,
                                   label: `Chủ tin #${ownerId}`,
                                   kind: 'owner',
-                                  isActive: report.listingOwnerIsActive,
+                                  isActive: report.listingOwnerIsActive ?? null,
                                   reportId: report.id,
                                 })
                               }
@@ -483,7 +483,7 @@ export function AdminReportsPanel({
                                   accountId: report.reporterId,
                                   label: `Người báo #${report.reporterId}`,
                                   kind: 'reporter',
-                                  isActive: report.reporterIsActive,
+                                  isActive: report.reporterIsActive ?? null,
                                   reportId: report.id,
                                 })
                               }

@@ -108,7 +108,7 @@ export function resolutionActionDescription(
 
 /** Phương án khi admin bấm “Xử lý” */
 export const RESOLVE_RESOLUTION_ACTIONS = REPORT_RESOLUTION_ACTIONS.filter(
-  (a) => a.forResolve && a.value !== 'cancelled_by_user',
+  (a) => a.forResolve,
 );
 
 /** Phương án khi admin bấm “Bỏ qua” */

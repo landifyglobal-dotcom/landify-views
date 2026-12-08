@@ -1,6 +1,10 @@
 /** Đơn vị hành chính TP. Cần Thơ sau sáp nhập (mode new — tỉnh + phường/xã). */
 export const CAN_THO_PROVINCE_ID = "92";
-export const CAN_THO_WARDS_NEW = [
+export const CAN_THO_WARDS_NEW: ReadonlyArray<{
+  id: string;
+  name: string;
+  fullName: string;
+}> = [
   { id: "31150", name: "An Bình", fullName: "Phường An Bình" },
   { id: "31531", name: "An Lạc Thôn", fullName: "Xã An Lạc Thôn" },
   { id: "31594", name: "An Ninh", fullName: "Xã An Ninh" },
@@ -104,7 +108,7 @@ export const CAN_THO_WARDS_NEW = [
   { id: "31561", name: "Đại Hải", fullName: "Xã Đại Hải" },
   { id: "31645", name: "Đại Ngãi", fullName: "Xã Đại Ngãi" },
   { id: "31411", name: "Đại Thành", fullName: "Phường Đại Thành" },
-] as const;
+];
 
 export const CAN_THO_PROVINCE_NAME = 'Cần Thơ' as const;
 

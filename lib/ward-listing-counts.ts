@@ -16,7 +16,7 @@ export type WardWithListingCount = CanThoWardFeature & {
   };
 };
 
-export type WardsListingCountsFeatureCollection = FeatureCollection & {
+export type WardsListingCountsFeatureCollection = Omit<FeatureCollection, 'features'> & {
   features: WardWithListingCount[];
   max_count: number;
   total_listings: number;

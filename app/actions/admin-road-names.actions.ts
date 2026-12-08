@@ -103,7 +103,7 @@ function parseListPayload(
   data: Partial<RoadNamesListResponse> & { items?: unknown },
   fallbackLimit: number,
 ): RoadNamesListResponse {
-  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const rawItems: unknown[] = Array.isArray(data.items) ? data.items : [];
   const items = rawItems
     .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
     .map(normalizeRoad)

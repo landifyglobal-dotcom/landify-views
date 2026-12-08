@@ -1481,7 +1481,7 @@ export function RoomListingsMap({
   const [mapReady, setMapReady] = useState(false);
   const [markerVisualMode, setMarkerVisualMode] = useState<MarkerVisualMode>('price');
   const [mapZoomTick, setMapZoomTick] = useState(0);
-  const [mapZoom, setMapZoom] = useState(CAN_THO_MAP_CENTER.zoom);
+  const [mapZoom, setMapZoom] = useState<number>(CAN_THO_MAP_CENTER.zoom);
   const [listPage, setListPage] = useState(1);
   const [showSearchForm, setShowSearchForm] = useState(false);
   const [showListPanel, setShowListPanel] = useState(true);
@@ -1811,6 +1811,8 @@ export function RoomListingsMap({
       }
       return true;
     });
+    // wardsLayerReady: tính lại khi wardsGeoRef đã tải xong (đổi ref không tự kích hoạt memo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewListings, applied, quickQuery, searchPin, searchPolygon, searchRadiusKm, wardOptions, wardsLayerReady]);
 
   const sortedListings = useMemo(() => {
@@ -2907,7 +2909,7 @@ export function RoomListingsMap({
         ) => void;
       };
       geoSource.getClusterExpansionZoom(Number(clusterId), (error, zoom) => {
-        if (error) return;
+        if (error || zoom == null) return;
         const coordinates = (features[0].geometry as GeoJSON.Point).coordinates as [
           number,
           number,
