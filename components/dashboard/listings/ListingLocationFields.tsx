@@ -223,6 +223,9 @@ export function ListingLocationFields({
   const [lng, setLng] = useState<number>(initialLng);
   const [coordText, setCoordText] = useState(`${initialLat}, ${initialLng}`);
   const [coordError, setCoordError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  /** Độ chính xác (m) của lần định vị gần nhất; xoá khi người dùng tự đổi vị trí ghim */
+  const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [locationHint, setLocationHint] = useState<string | null>(null);
   const [mismatchDetail, setMismatchDetail] = useState<LocationMismatchDetail | null>(null);
@@ -409,13 +412,14 @@ export function ListingLocationFields({
   }, [resolveAddressFromCoords]);
 
   const applyCoords = useCallback(
-    (nextLat: number, nextLng: number, opts?: { resolveAddress?: boolean }) => {
+    (nextLat: number, nextLng: number, opts?: { resolveAddress?: boolean; accuracyM?: number }) => {
       const roundedLat = Number(nextLat.toFixed(7));
       const roundedLng = Number(nextLng.toFixed(7));
       setLat(roundedLat);
       setLng(roundedLng);
       setCoordText(`${roundedLat}, ${roundedLng}`);
       setCoordError(null);
+      setAccuracyM(opts?.accuracyM ?? null);
       if (opts?.resolveAddress !== false) {
         void resolveAddressFromCoordsRef.current(roundedLat, roundedLng);
       }
@@ -661,6 +665,53 @@ export function ListingLocationFields({
     markerRef.current.setLngLat([lng, lat]);
   }, [lat, lng, coordsValid, mapReady]);
 
+  /** Lấy toạ độ hiện tại của thiết bị → đặt ghim, zoom và nhận diện phường / đường */
+  const locateMe = () => {
+    if (locating) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setCoordError('Trình duyệt này không hỗ trợ định vị.');
+      return;
+    }
+    if (!window.isSecureContext) {
+      setCoordError('Định vị chỉ hoạt động trên HTTPS hoặc localhost.');
+      return;
+    }
+    setLocating(true);
+    setCoordError(null);
+    setLocationHint('Đang lấy vị trí hiện tại…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const { latitude, longitude, accuracy } = pos.coords;
+        const [[west, south], [east, north]] = CAN_THO_MAP_MAX_BOUNDS;
+        if (longitude < west || longitude > east || latitude < south || latitude > north) {
+          setLocationHint(null);
+          setCoordError(
+            'Vị trí hiện tại của bạn nằm ngoài khu vực Cần Thơ. Hãy chọn trên bản đồ hoặc nhập tọa độ.',
+          );
+          return;
+        }
+        applyCoords(latitude, longitude, { accuracyM: Number.isFinite(accuracy) ? accuracy : undefined });
+        const map = mapRef.current;
+        if (map) {
+          map.flyTo({ center: [longitude, latitude], zoom: Math.max(map.getZoom(), 16), essential: true });
+        }
+      },
+      (err) => {
+        setLocating(false);
+        setLocationHint(null);
+        setCoordError(
+          err.code === 1
+            ? 'Bạn đã chặn quyền truy cập vị trí. Bấm biểu tượng ổ khóa cạnh thanh địa chỉ → Vị trí → Cho phép, rồi thử lại.'
+            : err.code === 3
+              ? 'Hết thời gian chờ lấy vị trí. Hãy thử lại (nên bật GPS hoặc Wi-Fi).'
+              : 'Không xác định được vị trí hiện tại (thiếu tín hiệu GPS hoặc mạng).',
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  };
+
   const commitCoordText = (raw: string) => {
     const parsed = parseCoordPair(raw);
     if (!parsed) {
@@ -799,39 +850,57 @@ export function ListingLocationFields({
       </p>
 
       <div className="space-y-2">
-        <label className={labelClass}>
-          <span className="font-medium text-slate-700">Tọa độ (lat, lng) *</span>
-          <input type="hidden" name="lat" value={lat} />
-          <input type="hidden" name="lng" value={lng} />
-          <input
-            type="text"
-            value={coordText}
-            onChange={(e) => {
-              setCoordText(e.target.value);
-              setCoordError(null);
-            }}
-            onBlur={() => commitCoordText(coordText)}
-            onPaste={(e) => {
-              const pasted = e.clipboardData.getData('text');
-              if (!pasted) return;
-              e.preventDefault();
-              setCoordText(pasted.trim());
-              commitCoordText(pasted);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+        <div className="flex items-end gap-2">
+          <label className={`${labelClass} min-w-0 flex-1`}>
+            <span className="font-medium text-slate-700">Tọa độ (lat, lng) *</span>
+            <input type="hidden" name="lat" value={lat} />
+            <input type="hidden" name="lng" value={lng} />
+            <input
+              type="text"
+              value={coordText}
+              onChange={(e) => {
+                setCoordText(e.target.value);
+                setCoordError(null);
+              }}
+              onBlur={() => commitCoordText(coordText)}
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData('text');
+                if (!pasted) return;
                 e.preventDefault();
-                commitCoordText(coordText);
-              }
-            }}
-            placeholder="10.0452, 105.7469"
-            className={inputClass}
-            autoComplete="off"
-          />
-        </label>
+                setCoordText(pasted.trim());
+                commitCoordText(pasted);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitCoordText(coordText);
+                }
+              }}
+              placeholder="10.0452, 105.7469"
+              className={inputClass}
+              autoComplete="off"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={locateMe}
+            disabled={locating}
+            title="Dùng vị trí hiện tại của thiết bị"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-teal-700 bg-white px-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60"
+          >
+            <span aria-hidden>📍</span>
+            {locating ? 'Đang lấy…' : 'Vị trí hiện tại'}
+          </button>
+        </div>
         {coordError ? <p className="text-xs text-rose-600">{coordError}</p> : null}
         {locationHint ? (
           <p className="text-xs text-slate-500">{locationHint}</p>
+        ) : null}
+        {accuracyM !== null ? (
+          <p className={accuracyM > 100 ? 'text-xs font-medium text-amber-700' : 'text-xs text-slate-500'}>
+            Độ chính xác định vị ≈ {Math.round(accuracyM)} m
+            {accuracyM > 100 ? ' — khá thấp, hãy kéo ghim trên bản đồ để chỉnh lại cho đúng.' : '.'}
+          </p>
         ) : null}
 
         <div className="overflow-hidden rounded-lg border border-slate-200">
