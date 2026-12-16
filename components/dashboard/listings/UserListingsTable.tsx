@@ -9,7 +9,8 @@ import { ListingThumb } from '@/components/dashboard/listings/ListingThumb';
 import { ListingRowActions } from '@/components/dashboard/listings/ListingRowActions';
 import Link from 'next/link';
 
-function StatusBadge({ status }: { status: UserListing['status'] }) {
+function StatusBadge({ item }: { item: UserListing }) {
+  const { status } = item;
   const styles: Record<UserListing['status'], string> = {
     pending: 'bg-amber-50 text-amber-800 border-amber-200',
     active: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -17,9 +18,16 @@ function StatusBadge({ status }: { status: UserListing['status'] }) {
     rejected: 'bg-rose-50 text-rose-800 border-rose-200',
     draft: 'bg-slate-50 text-slate-700 border-slate-200',
   };
+  const base = 'inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap';
+  const occupied = item.isRented ? 'Đã cho thuê' : item.isFull ? 'Hết phòng' : null;
+  const occupiedCls = `${base} border-sky-200 bg-sky-50 text-sky-800`;
+
+  // Tin đã duyệt: "đã cho thuê / hết phòng" thay cho "đang hiển thị"
+  if (status === 'active' && occupied) return <span className={occupiedCls}>{occupied}</span>;
   return (
-    <span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${styles[status]}`}>
-      {USER_LISTING_STATUS_LABEL[status]}
+    <span className="inline-flex flex-wrap justify-end gap-1 lg:justify-start">
+      <span className={`${base} ${styles[status]}`}>{USER_LISTING_STATUS_LABEL[status]}</span>
+      {occupied ? <span className={occupiedCls}>{occupied}</span> : null}
     </span>
   );
 }
@@ -45,17 +53,45 @@ function ValidityText({ item }: { item: UserListing }) {
   );
 }
 
-/** Tin đăng | Giá | Trạng thái; hàng thao tác nằm riêng bên dưới */
-const ROW_GRID = 'lg:grid-cols-[minmax(0,1fr)_8.5rem_11.5rem]';
+/** Tin đăng | Loại phòng | Giá | Thời gian đăng | Trạng thái; hàng thao tác nằm riêng bên dưới */
+const ROW_GRID = 'lg:grid-cols-[minmax(0,1fr)_5.75rem_6.5rem_6.25rem_11rem]';
+
+/** Thời gian tạo tin theo giờ Việt Nam: ngày và giờ tách dòng; không đọc được thì dùng ngày đăng */
+function postedParts(item: UserListing): { date: string; time: string | null } {
+  const d = new Date(item.createdAt);
+  if (Number.isNaN(d.getTime())) return { date: formatListingDate(item.postedAt), time: null };
+  const tz = 'Asia/Ho_Chi_Minh';
+  return {
+    date: d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: tz }),
+    time: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz }),
+  };
+}
+
+/** Nhãn chỉ hiện trên mobile (trên máy tính đã có tiêu đề cột) */
+function MobileLabel({ children }: { children: string }) {
+  return <span className="mb-0.5 block text-[11px] font-semibold tracking-wide text-slate-400 uppercase lg:hidden">{children}</span>;
+}
 
 export function UserListingsTable({
   listings,
   renewalDays = 15,
+  filtered = false,
 }: {
   listings: UserListing[];
   renewalDays?: number;
+  /** Đang áp dụng bộ lọc: danh sách rỗng nghĩa là không có tin phù hợp, không phải chưa đăng tin */
+  filtered?: boolean;
 }) {
   const days = Number.isFinite(renewalDays) && renewalDays >= 1 ? Math.trunc(renewalDays) : 15;
+
+  if (listings.length === 0 && filtered) {
+    return (
+      <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center shadow-sm">
+        <p className="text-base font-semibold text-slate-900">Không có tin nào phù hợp</p>
+        <p className="mt-1 text-sm text-slate-600">Thử đổi từ khóa hoặc bỏ bớt bộ lọc.</p>
+      </div>
+    );
+  }
 
   if (listings.length === 0) {
     return (
@@ -75,20 +111,23 @@ export function UserListingsTable({
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
       <div
-        className={`hidden gap-4 rounded-t-xl border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase lg:grid ${ROW_GRID}`}
+        className={`hidden gap-4 lg:gap-3 rounded-t-xl border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase lg:grid ${ROW_GRID}`}
       >
         <span>Tin đăng</span>
+        <span>Loại phòng</span>
         <span>Giá</span>
+        <span>Thời gian đăng</span>
         <span>Trạng thái</span>
       </div>
       <ul className="divide-y divide-slate-100">
         {listings.map((item) => {
           const vacancy = vacancyLabel(item);
           const place = [item.ward, item.district].filter((v) => v && v !== '—').join(', ');
+          const posted = postedParts(item);
           return (
             <li
               key={item.id}
-              className={`grid grid-cols-2 items-center gap-x-4 gap-y-2.5 px-4 py-3 transition hover:bg-slate-50/70 ${ROW_GRID}`}
+              className={`grid grid-cols-2 items-center gap-x-4 lg:gap-x-3 gap-y-2.5 px-4 py-3 transition hover:bg-slate-50/70 ${ROW_GRID}`}
             >
               <div className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1">
                 <ListingThumb
@@ -105,7 +144,7 @@ export function UserListingsTable({
                     {item.title}
                   </Link>
                   <p className="mt-0.5 truncate text-xs text-slate-500">
-                    {[place, item.roomType, posterTypeLabel(item.posterType)].filter(Boolean).join(' · ')}
+                    {[place, posterTypeLabel(item.posterType)].filter(Boolean).join(' · ')}
                   </p>
                   {item.isMultiZone ? (
                     <p className={`mt-1 text-xs font-medium ${item.isFull ? 'text-slate-500' : 'text-[#0F766E]'}`}>
@@ -116,15 +155,27 @@ export function UserListingsTable({
                 </div>
               </div>
 
+              <div className="min-w-0 text-sm text-slate-700">
+                <MobileLabel>Loại phòng</MobileLabel>
+                <span title={item.roomType}>{item.roomType || '—'}</span>
+              </div>
+
               <div className="min-w-0 text-sm font-semibold whitespace-nowrap text-slate-800 tabular-nums">
+                <MobileLabel>Giá</MobileLabel>
                 {formatVnd(item.price)}
                 {item.isMultiZone && item.priceMax != null && item.priceMax > item.price ? (
                   <span className="block text-xs font-medium text-slate-500">đến {formatVnd(item.priceMax)}</span>
                 ) : null}
               </div>
 
+              <div className="min-w-0 text-sm text-slate-700 tabular-nums">
+                <MobileLabel>Đăng lúc</MobileLabel>
+                <span className="block whitespace-nowrap">{posted.date}</span>
+                {posted.time ? <span className="block text-xs text-slate-500">{posted.time}</span> : null}
+              </div>
+
               <div className="min-w-0 text-right lg:text-left">
-                <StatusBadge status={item.status} />
+                <StatusBadge item={item} />
                 <p className="mt-1 text-xs text-slate-500">
                   <ValidityText item={item} />
                 </p>
@@ -139,6 +190,8 @@ export function UserListingsTable({
                   canRenew={canRenewListing(item)}
                   renewalDays={days}
                   renewFirst={item.status === 'expired' || Boolean(item.isExpired)}
+                  isRented={Boolean(item.isRented)}
+                  canToggleRented={!item.isMultiZone && (item.status === 'active' || Boolean(item.isRented))}
                 />
               </div>
             </li>

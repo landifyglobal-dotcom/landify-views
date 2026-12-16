@@ -24,6 +24,8 @@ import {
   type ListingZoneItem,
 } from '@/lib/listing-zones';
 import { formatVnd } from '@/lib/sample-room-listings';
+import { ListingDepositInput, type DepositChange } from '@/components/dashboard/listings/ListingDepositInput';
+import { formatDeposit, parseVnd } from '@/lib/deposit';
 
 type RoomTypeOption = { id: number; name: string };
 
@@ -33,10 +35,19 @@ const btnCls =
   'inline-flex h-9 items-center justify-center rounded-lg px-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
 const primaryBtn = `${btnCls} bg-[#115E59] text-white hover:brightness-110`;
 const ghostBtn = `${btnCls} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`;
+const fieldCls = 'text-xs font-semibold text-slate-600';
+/** Các ô nằm chung 1 hàng, hẹp thì tự xuống dòng */
+const rowCls = 'flex flex-wrap items-end gap-2';
 const dangerBtn = `${btnCls} border border-rose-200 bg-white text-rose-700 hover:bg-rose-50`;
 
+/** Ô tiền có chữ nhưng không đọc được — chặn lưu thay vì âm thầm bỏ trống */
+function isBadMoney(value: string) {
+  return Boolean(value.trim()) && parseVnd(value) == null;
+}
+
+/** Diện tích: nhận cả "20,5" */
 function toNum(value: string): number | null {
-  const n = Number(String(value).replace(/[^\d.]/g, ''));
+  const n = Number(String(value).replace(',', '.').replace(/[^\d.]/g, ''));
   return value.trim() && Number.isFinite(n) ? n : null;
 }
 
@@ -346,7 +357,9 @@ export function ListingZonesManager({
                         zone.roomType,
                         zone.price != null ? `${formatVnd(zone.price)}/tháng` : null,
                         zone.area != null ? `${zone.area} m²` : null,
-                        zone.deposit != null ? `cọc ${formatVnd(zone.deposit)}` : null,
+                        zone.deposit != null || zone.depositMonths != null
+                          ? `cọc ${formatDeposit(zone, zone.price, formatVnd)}`
+                          : null,
                       ]
                         .filter(Boolean)
                         .join(' · ') || 'Chưa nhập giá / loại phòng'}
@@ -445,8 +458,9 @@ export function ListingZonesManager({
   );
 }
 
-function ZoneForm({
+export function ZoneForm({
   zone,
+  initialRooms,
   roomTypes,
   listingImages,
   withRoomGenerator = false,
@@ -456,6 +470,8 @@ function ZoneForm({
   onCancel,
 }: {
   zone?: ListingZoneItem;
+  /** Dãy phòng tạo nhanh đã nhập trước đó (sửa khu giữ tạm trên form) */
+  initialRooms?: { start: number; count: number; floor?: number };
   roomTypes: RoomTypeOption[];
   listingImages: string[];
   withRoomGenerator?: boolean;
@@ -469,6 +485,7 @@ function ZoneForm({
       price: number | null;
       area: number | null;
       deposit: number | null;
+      depositMonths: number | null;
       description: string | null;
       images: string[];
       isActive: boolean;
@@ -482,24 +499,33 @@ function ZoneForm({
   const [roomTypeId, setRoomTypeId] = useState<string>(zone?.roomTypeId ? String(zone.roomTypeId) : '');
   const [price, setPrice] = useState(zone?.price != null ? String(zone.price) : '');
   const [area, setArea] = useState(zone?.area != null ? String(zone.area) : '');
-  const [deposit, setDeposit] = useState(zone?.deposit != null ? String(zone.deposit) : '');
+  const [deposit, setDeposit] = useState<DepositChange>({
+    deposit: zone?.deposit ?? null,
+    depositMonths: zone?.depositMonths ?? null,
+    error: null,
+  });
+  const [moneyError, setMoneyError] = useState<string | null>(null);
   const [description, setDescription] = useState(zone?.description ?? '');
   const [images, setImages] = useState<string[]>(zone?.images ?? []);
   const [isActive, setIsActive] = useState(zone?.isActive ?? true);
-  const [genStart, setGenStart] = useState('101');
-  const [genCount, setGenCount] = useState('');
-  const [genFloor, setGenFloor] = useState('');
+  const [genStart, setGenStart] = useState(String(initialRooms?.start ?? 101));
+  const [genCount, setGenCount] = useState(initialRooms ? String(initialRooms.count) : '');
+  const [genFloor, setGenFloor] = useState(initialRooms?.floor != null ? String(initialRooms.floor) : '');
 
   const submit = () => {
+    const problem = isBadMoney(price) ? 'Giá thuê không đọc được, ví dụ: 2tr5 hoặc 2500000.' : deposit.error;
+    setMoneyError(problem);
+    if (problem) return;
     const count = Number(genCount);
     onSubmit(
       {
         ...(code.trim() ? { code: code.trim().toUpperCase() } : {}),
         name: name.trim() || null,
         roomTypeId: roomTypeId ? Number(roomTypeId) : null,
-        price: toNum(price),
+        price: parseVnd(price),
         area: toNum(area),
-        deposit: toNum(deposit),
+        deposit: deposit.deposit,
+        depositMonths: deposit.depositMonths,
         description: description.trim() || null,
         images,
         isActive,
@@ -516,16 +542,16 @@ function ZoneForm({
 
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-      <div className="grid gap-2 sm:grid-cols-3">
-        <label className="text-xs font-semibold text-slate-600">
+      <div className={rowCls}>
+        <label className={`${fieldCls} w-20 sm:w-[6.25rem]`}>
           Mã khu
-          <input className={inputCls} value={code} maxLength={10} placeholder="Tự cấp (A, B...)" onChange={(e) => setCode(e.target.value)} />
+          <input className={inputCls} value={code} maxLength={10} placeholder="Tự cấp" onChange={(e) => setCode(e.target.value)} />
         </label>
-        <label className="text-xs font-semibold text-slate-600 sm:col-span-2">
-          Tên khu (tuỳ chọn)
-          <input className={inputCls} value={name} maxLength={120} placeholder="VD: Dãy trước, Lầu 2" onChange={(e) => setName(e.target.value)} />
+        <label className={`${fieldCls} grow-[2] basis-28 sm:basis-[8.75rem]`}>
+          Tên khu
+          <input className={inputCls} value={name} maxLength={120} placeholder="Tuỳ chọn" onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="text-xs font-semibold text-slate-600">
+        <label className={`${fieldCls} grow basis-32 sm:basis-40`}>
           Loại phòng
           <select className={inputCls} value={roomTypeId} onChange={(e) => setRoomTypeId(e.target.value)}>
             <option value="">— Chọn —</option>
@@ -536,30 +562,55 @@ function ZoneForm({
             ))}
           </select>
         </label>
-        <label className="text-xs font-semibold text-slate-600">
+        <label className={`${fieldCls} grow basis-28 sm:basis-[8.75rem]`}>
           Giá / tháng (đ)
-          <input className={inputCls} inputMode="numeric" value={price} placeholder="2500000" onChange={(e) => setPrice(e.target.value)} />
+          <input className={inputCls} value={price} placeholder="VD: 2tr5" onChange={(e) => setPrice(e.target.value)} />
         </label>
-        <label className="text-xs font-semibold text-slate-600">
-          Diện tích (m²)
+        <label className={`${fieldCls} w-20 sm:w-[6.25rem] max-sm:grow`}>
+          DT (m²)
           <input className={inputCls} inputMode="decimal" value={area} placeholder="20" onChange={(e) => setArea(e.target.value)} />
-        </label>
-        <label className="text-xs font-semibold text-slate-600">
-          Tiền cọc (đ)
-          <input className={inputCls} inputMode="numeric" value={deposit} onChange={(e) => setDeposit(e.target.value)} />
-        </label>
-        <label className="text-xs font-semibold text-slate-600 sm:col-span-2">
-          Mô tả riêng (tuỳ chọn)
-          <input className={inputCls} value={description} maxLength={5000} onChange={(e) => setDescription(e.target.value)} />
         </label>
       </div>
 
-      {listingImages.length === 0 ? (
-        <p className="text-xs text-slate-500">
-          Ảnh riêng của khu: tải ảnh ở bước &quot;Ảnh & đăng tin&quot;, sau đó chọn ảnh cho từng khu tại đây
-          hoặc trong trang chi tiết tin.
-        </p>
-      ) : null}
+      <div className={rowCls}>
+        <div className={`${fieldCls} grow-[2] basis-60 sm:basis-[18.75rem] sm:max-w-md`}>
+          <ListingDepositInput
+            label="Tiền cọc"
+            defaultAmount={zone?.deposit}
+            defaultMonths={zone?.depositMonths}
+            price={parseVnd(price)}
+            className={inputCls}
+            onChange={setDeposit}
+          />
+        </div>
+        {withRoomGenerator ? (
+          <>
+            <label className={`${fieldCls} w-24 sm:w-[7.5rem]`}>
+              Số phòng
+              <input className={inputCls} inputMode="numeric" value={genCount} placeholder="VD: 10" onChange={(e) => setGenCount(e.target.value)} />
+            </label>
+            <label className={`${fieldCls} w-24 sm:w-[7.5rem]`}>
+              Bắt đầu từ
+              <input className={inputCls} inputMode="numeric" value={genStart} onChange={(e) => setGenStart(e.target.value)} />
+            </label>
+            <label className={`${fieldCls} w-20 sm:w-[6.25rem] max-sm:grow`}>
+              Tầng
+              <input className={inputCls} inputMode="numeric" value={genFloor} onChange={(e) => setGenFloor(e.target.value)} />
+            </label>
+          </>
+        ) : null}
+        <label className={`${fieldCls} grow basis-32`}>
+          Mô tả riêng
+          <input className={inputCls} value={description} maxLength={5000} placeholder="Tuỳ chọn" onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        {withRoomGenerator ? null : (
+          <label className="inline-flex h-9 items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" className="h-4 w-4 accent-[#115E59]" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+            Hiển thị công khai
+          </label>
+        )}
+      </div>
+
       {listingImages.length > 0 ? (
         <div>
           <p className="text-xs font-semibold text-slate-600">
@@ -585,38 +636,24 @@ function ZoneForm({
         </div>
       ) : null}
 
-      {withRoomGenerator ? (
-        <div className="grid gap-2 sm:grid-cols-3">
-          <label className="text-xs font-semibold text-slate-600">
-            Số phòng tạo nhanh
-            <input className={inputCls} inputMode="numeric" value={genCount} placeholder="VD: 10" onChange={(e) => setGenCount(e.target.value)} />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            Số bắt đầu
-            <input className={inputCls} inputMode="numeric" value={genStart} onChange={(e) => setGenStart(e.target.value)} />
-          </label>
-          <label className="text-xs font-semibold text-slate-600">
-            Tầng (tuỳ chọn)
-            <input className={inputCls} inputMode="numeric" value={genFloor} onChange={(e) => setGenFloor(e.target.value)} />
-          </label>
-          <p className="text-xs text-slate-500 sm:col-span-3">
-            Mã phòng = mã khu + số, VD khu A, bắt đầu 101, 10 phòng → A101 … A110 (mặc định trạng thái Trống).
-          </p>
-        </div>
-      ) : (
-        <label className="inline-flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="h-4 w-4 accent-[#115E59]" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-          Hiển thị khu này công khai
-        </label>
-      )}
-
-      <div className="flex gap-2">
+      {moneyError ? <p className="text-xs font-medium text-rose-600">{moneyError}</p> : null}
+      <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={primaryBtn} disabled={pending} onClick={submit}>
           {pending ? 'Đang lưu...' : submitLabel}
         </button>
         <button type="button" className={ghostBtn} onClick={onCancel}>
           Huỷ
         </button>
+        <p className="text-xs text-slate-500">
+          {withRoomGenerator && Number(genCount) >= 1
+            ? `Tạo ${Math.min(200, Math.trunc(Number(genCount)))} phòng, đánh số ${code.trim().toUpperCase()}${
+                Number(genStart) || 1
+              } → ${code.trim().toUpperCase()}${
+                (Number(genStart) || 1) + Math.min(200, Math.trunc(Number(genCount))) - 1
+              }${code.trim() ? '' : ' (thêm mã khu phía trước)'}, trạng thái Trống. `
+            : ''}
+          {listingImages.length === 0 ? 'Ảnh riêng của khu chọn được sau khi tin đã có ảnh.' : ''}
+        </p>
       </div>
     </div>
   );
@@ -664,37 +701,33 @@ function AddRoomsForm({
   };
 
   return (
-    <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-      <div className="grid gap-2 sm:grid-cols-4">
-        <label className="text-xs font-semibold text-slate-600">
-          Tiền tố
-          <input className={inputCls} value={prefix} maxLength={10} onChange={(e) => setPrefix(e.target.value)} />
-        </label>
-        <label className="text-xs font-semibold text-slate-600">
-          Bắt đầu
-          <input className={inputCls} inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label className="text-xs font-semibold text-slate-600">
-          Số phòng
-          <input className={inputCls} inputMode="numeric" value={count} placeholder="VD: 5" onChange={(e) => setCount(e.target.value)} />
-        </label>
-        <label className="text-xs font-semibold text-slate-600">
-          Tầng
-          <input className={inputCls} inputMode="numeric" value={floor} onChange={(e) => setFloor(e.target.value)} />
-        </label>
-      </div>
-      <label className="block text-xs font-semibold text-slate-600">
-        Hoặc nhập mã phòng (cách nhau bởi dấu phẩy)
+    <div className={`${rowCls} mt-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3`}>
+      <label className={`${fieldCls} w-20 sm:w-[6.25rem]`}>
+        Tiền tố
+        <input className={inputCls} value={prefix} maxLength={10} onChange={(e) => setPrefix(e.target.value)} />
+      </label>
+      <label className={`${fieldCls} w-24 sm:w-[7.5rem]`}>
+        Bắt đầu từ
+        <input className={inputCls} inputMode="numeric" value={start} onChange={(e) => setStart(e.target.value)} />
+      </label>
+      <label className={`${fieldCls} w-24 sm:w-[7.5rem]`}>
+        Số phòng
+        <input className={inputCls} inputMode="numeric" value={count} placeholder="VD: 5" onChange={(e) => setCount(e.target.value)} />
+      </label>
+      <label className={`${fieldCls} w-20 sm:w-[6.25rem]`}>
+        Tầng
+        <input className={inputCls} inputMode="numeric" value={floor} onChange={(e) => setFloor(e.target.value)} />
+      </label>
+      <label className={`${fieldCls} grow basis-48`}>
+        Hoặc nhập mã phòng
         <input className={inputCls} value={codes} placeholder="A201, A202, A203" onChange={(e) => setCodes(e.target.value)} />
       </label>
-      <div className="flex gap-2">
-        <button type="button" className={primaryBtn} disabled={pending} onClick={submit}>
-          Thêm phòng
-        </button>
-        <button type="button" className={ghostBtn} onClick={onCancel}>
-          Huỷ
-        </button>
-      </div>
+      <button type="button" className={primaryBtn} disabled={pending} onClick={submit}>
+        Thêm phòng
+      </button>
+      <button type="button" className={ghostBtn} onClick={onCancel}>
+        Huỷ
+      </button>
     </div>
   );
 }
@@ -737,12 +770,12 @@ function RoomEditor({
         <button
           type="button"
           className={primaryBtn}
-          disabled={pending || !code.trim()}
+          disabled={pending || !code.trim() || isBadMoney(price)}
           onClick={() =>
             onSave({
               code: code.trim().toUpperCase(),
               floor: floor.trim() ? Number(floor) : null,
-              price: toNum(price),
+              price: parseVnd(price),
               note: note.trim() || null,
             })
           }

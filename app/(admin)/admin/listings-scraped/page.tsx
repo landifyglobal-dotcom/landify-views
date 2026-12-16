@@ -3,7 +3,9 @@ import {
   getAdminListingsAction,
   getAdminListingTodayStatsAction,
 } from '@/app/actions/admin-listings.actions';
+import { SCRAPED_LISTINGS_ENABLED } from '@/lib/admin-features';
 import { isScrapeSiteValue } from '@/lib/scrape-sites';
+import { notFound } from 'next/navigation';
 
 type SearchParams = {
   status?: string;
@@ -24,6 +26,9 @@ export default async function AdminScrapedListingsPage({
 }: {
   searchParams?: SearchParams;
 }) {
+  // Đang ẩn: xem lib/admin-features.ts
+  if (!SCRAPED_LISTINGS_ENABLED) notFound();
+
   const status = String(searchParams?.status ?? '').trim();
   const scrapeSiteRaw = String(searchParams?.scrapeSite ?? '').trim().toLowerCase();
   const scrapeSite = isScrapeSiteValue(scrapeSiteRaw) ? scrapeSiteRaw : '';

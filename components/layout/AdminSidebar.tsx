@@ -3,7 +3,8 @@
 import { logoutAction } from '@/app/actions/auth.actions';
 import { getAdminReviewCountsAction } from '@/app/actions/notifications.actions';
 import { AppLogo } from '@/components/layout/AppLogo';
-import { ADMIN_BADGES_REFRESH_EVENT } from '@/components/notifications/NotificationsListPanel';
+import { NOTIFICATIONS_CHANGED_EVENT } from '@/components/notifications/unread-count';
+import { SCRAPED_LISTINGS_ENABLED } from '@/lib/admin-features';
 import { cn } from '@/lib/cn';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -20,8 +21,8 @@ type NavGroup = {
 type NavItem = NavLink | NavGroup;
 
 /**
- * Menu admin tổng — gom theo nghiệp vụ (5 mục cấp 1):
- * Dashboard · Tin đăng · Người dùng · Danh mục dữ liệu · Hệ thống.
+ * Menu admin tổng — gom theo nghiệp vụ (cấp 1):
+ * Dashboard · Tin đăng · Thống kê · Nội dung · Người dùng · Danh mục dữ liệu · Hệ thống.
  */
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { type: 'link', href: '/admin', label: 'Dashboard', icon: 'dashboard' },
@@ -32,9 +33,20 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: 'listing',
     children: [
       { href: '/admin/listings', label: 'Tin người dùng đăng' },
-      { href: '/admin/listings-scraped', label: 'Tin thu thập (cào)' },
+      ...(SCRAPED_LISTINGS_ENABLED
+        ? [{ href: '/admin/listings-scraped', label: 'Tin thu thập (cào)' }]
+        : []),
       { href: '/admin/reports', label: 'Báo cáo vi phạm' },
-      { href: '/admin/listing-stats', label: 'Thống kê xem & quan tâm' },
+    ],
+  },
+  {
+    type: 'group',
+    id: 'stats',
+    label: 'Thống kê',
+    icon: 'chart',
+    children: [
+      { href: '/admin/stats', label: 'Tổng quan' },
+      { href: '/admin/listing-stats', label: 'Xem & quan tâm theo tin' },
     ],
   },
   {
@@ -77,6 +89,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: 'settings',
     children: [
       { href: '/admin/notifications', label: 'Thông báo' },
+      { href: '/admin/notifications/broadcasts', label: 'Gửi thông báo' },
       { href: '/admin/settings', label: 'Cấu hình hệ thống' },
     ],
   },
@@ -252,11 +265,11 @@ export function AdminSidebar() {
     };
     load();
     const timer = window.setInterval(load, BADGE_REFRESH_MS);
-    window.addEventListener(ADMIN_BADGES_REFRESH_EVENT, load);
+    window.addEventListener(NOTIFICATIONS_CHANGED_EVENT, load);
     return () => {
       alive = false;
       window.clearInterval(timer);
-      window.removeEventListener(ADMIN_BADGES_REFRESH_EVENT, load);
+      window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, load);
     };
   }, [pathname]);
 

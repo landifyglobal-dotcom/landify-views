@@ -1,5 +1,6 @@
 'use client';
 
+import { depositText } from '@/lib/listing-zones';
 import { ListingRichDescription } from '@/components/listings/ListingRichDescription';
 import { stripListingDescription } from '@/lib/listing-description';
 import {
@@ -751,13 +752,13 @@ export function AdminListingDetailPanel({
         <ExpandSection
           id="pricing"
           title="Giá & chi phí"
-          summary={`${formatVnd(listing.price)} · cọc ${formatVnd(listing.deposit)}`}
+          summary={`${formatVnd(listing.price)} · cọc ${depositText(listing, formatVnd)}`}
           open={open.pricing}
           onToggle={toggle}
         >
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             <Field label="Giá thuê" value={formatVnd(listing.price)} emphasize />
-            <Field label="Đặt cọc" value={formatVnd(listing.deposit)} />
+            <Field label="Đặt cọc" value={depositText(listing, formatVnd)} />
             <Field label="Điện" value={`${formatVnd(listing.electricPrice)}/kWh`} />
             <Field label="Nước" value={formatVnd(listing.waterPrice)} />
             <Field label="Phí dịch vụ" value={formatVnd(listing.serviceFee)} />

@@ -46,7 +46,7 @@ import {
 import type { NearbyPlaceAroundItem } from '@/app/actions/nearby-places.actions';
 import { ListingRichDescription } from '@/components/listings/ListingRichDescription';
 import { ListingZonesSection } from '@/components/listings/ListingZonesSection';
-import { vacancyLabel } from '@/lib/listing-zones';
+import { vacancyLabel, depositText } from '@/lib/listing-zones';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 
 const FAVORITES_STORAGE_KEY = 'landifi-map-favorites';
@@ -659,7 +659,7 @@ export function RoomListingDetail({
               </h2>
               <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
-                  ['Tiền cọc', formatVnd(listing.deposit)],
+                  ['Tiền cọc', depositText(listing, formatVnd)],
                   [
                     'Phí DV',
                     listing.serviceFee > 0 ? `${formatVnd(listing.serviceFee)}/tháng` : 'Không',

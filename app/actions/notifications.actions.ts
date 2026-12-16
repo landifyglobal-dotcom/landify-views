@@ -221,12 +221,16 @@ export async function getMyUnreadNotificationCountAction(): Promise<number> {
 }
 
 /** Đánh dấu đã đọc toàn bộ thông báo của chính người đang đăng nhập. */
-export async function markAllMyNotificationsReadAction(): Promise<{ error: string | null }> {
+export async function markAllMyNotificationsReadAction(opts?: {
+  revalidate?: boolean;
+}): Promise<{ error: string | null }> {
   const result = await fetchJson('/notifications/me/read-all', { method: 'PATCH' });
   if (!result.ok) return { error: result.error };
-  revalidatePath('/dashboard/notifications');
-  revalidatePath('/admin/notifications');
-  revalidatePath('/dashboard');
+  if (opts?.revalidate !== false) {
+    revalidatePath('/dashboard/notifications');
+    revalidatePath('/admin/notifications');
+    revalidatePath('/dashboard');
+  }
   return { error: null };
 }
 
@@ -252,13 +256,16 @@ export async function getAdminReviewCountsAction(): Promise<AdminReviewCounts> {
 
 export async function markMyNotificationReadAction(
   id: string,
+  opts?: { revalidate?: boolean },
 ): Promise<{ error: string | null; message: string | null }> {
   const result = await fetchJson(
     `/notifications/${encodeURIComponent(id)}/read`,
     { method: 'PATCH' },
   );
   if (!result.ok) return { error: result.error, message: null };
-  revalidatePath('/dashboard/notifications');
-  revalidatePath('/dashboard');
+  if (opts?.revalidate !== false) {
+    revalidatePath('/dashboard/notifications');
+    revalidatePath('/dashboard');
+  }
   return { error: null, message: null };
 }

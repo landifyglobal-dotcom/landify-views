@@ -3,8 +3,9 @@ import { getMyApiKeys } from '@/app/actions/api-keys.actions';
 import { ChangePasswordForm, ProfileForm, SetInitialPasswordForm } from '@/components/auth';
 import { ApiKeyManager } from '@/components/dashboard/ApiKeyManager';
 import { AppearanceSettingsPanel } from '@/components/dashboard/AppearanceSettingsPanel';
-import { EmailNotificationSettings } from '@/components/dashboard/EmailNotificationSettings';
-import { getEmailNotificationPrefsAction } from '@/app/actions/notification-preferences.actions';
+import { NotificationPreferences } from '@/components/dashboard/NotificationPreferences';
+import { PushNotificationSettings } from '@/components/notifications/PushNotificationSettings';
+import { getNotificationPrefsAction } from '@/app/actions/notification-preferences.actions';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
@@ -30,7 +31,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
             ? 'notifications'
         : 'profile';
   const apiKeysData = tab === 'api-keys' ? await getMyApiKeys() : null;
-  const emailPrefs = tab === 'notifications' ? await getEmailNotificationPrefsAction() : null;
+  const notificationPrefs = tab === 'notifications' ? await getNotificationPrefsAction() : null;
 
   return (
     <div className="space-y-4">
@@ -93,11 +94,15 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
       {tab === 'appearance' ? (
         <AppearanceSettingsPanel />
       ) : tab === 'notifications' ? (
-        <EmailNotificationSettings
-          initial={emailPrefs}
-          email={profile.email}
-          isEmailVerified={profile.isEmailVerified}
-        />
+        <div className="space-y-4">
+          <PushNotificationSettings minimal />
+          <NotificationPreferences
+            initial={notificationPrefs}
+            email={profile.email}
+            isEmailVerified={profile.isEmailVerified}
+            isStaff={['ADMIN', 'MANAGER'].includes(String(profile.role || '').toUpperCase())}
+          />
+        </div>
       ) : tab === 'api-keys' ? (
         <ApiKeyManager data={apiKeysData} />
       ) : tab === 'password' ? (

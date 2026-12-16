@@ -34,6 +34,7 @@ export type ZoneInput = {
   price?: number | null;
   area?: number | null;
   deposit?: number | null;
+  depositMonths?: number | null;
   description?: string | null;
   images?: string[];
   isActive?: boolean;

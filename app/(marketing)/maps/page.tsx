@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { RoomListingsMap } from '@/components/maps/RoomListingsMap';
 import { getAmenityFilterGroupsForPublic } from '@/app/actions/admin-amenities.actions';
 import { resolvePosterByKey } from '@/app/actions/poster.actions';
+import { getMyProfile } from '@/app/actions/profile.actions';
 import {
   getPublicListingsByUser,
   getPublicListingsForMap,
@@ -24,6 +25,18 @@ function MapsFallback() {
       Đang tải bản đồ…
     </div>
   );
+}
+
+async function getMapAccount() {
+  const profile = await getMyProfile();
+  if (!profile) return null;
+  const role = String(profile.role || '').trim().toUpperCase();
+  return {
+    name: profile.fullname?.trim() || profile.email,
+    email: profile.email,
+    avatarUrl: profile.avatarUrl?.trim() || null,
+    isAdmin: role === 'ADMIN' || role === 'MANAGER',
+  };
 }
 
 async function MapsWithListings({ posterKey }: { posterKey?: string }) {
@@ -48,10 +61,11 @@ async function MapsWithListings({ posterKey }: { posterKey?: string }) {
       );
     }
 
-    const [{ items }, utilities, amenityFilters] = await Promise.all([
+    const [{ items }, utilities, amenityFilters, account] = await Promise.all([
       getPublicListingsByUser(resolvedPoster.accountId, { limit: 100 }),
       getPublicNearbyPlacesForMap({ maxItems: 2000 }),
       getAmenityFilterGroupsForPublic(),
+      getMapAccount(),
     ]);
     const listings = items.map((item) => userListingToMapSample(item, isLoggedIn));
     const first = items[0];
@@ -65,6 +79,7 @@ async function MapsWithListings({ posterKey }: { posterKey?: string }) {
         listings={listings}
         utilities={utilities}
         isLoggedIn={isLoggedIn}
+        account={account}
         amenityFilterGroups={amenityFilters.groups}
         specialAmenityLabels={amenityFilters.specialLabels}
         posterScope={{
@@ -79,10 +94,11 @@ async function MapsWithListings({ posterKey }: { posterKey?: string }) {
     );
   }
 
-  const [allListings, utilities, amenityFilters] = await Promise.all([
+  const [allListings, utilities, amenityFilters, account] = await Promise.all([
     getPublicListingsForMap({ maxItems: 2000 }),
     getPublicNearbyPlacesForMap({ maxItems: 2000 }),
     getAmenityFilterGroupsForPublic(),
+    getMapAccount(),
   ]);
 
   return (
@@ -90,6 +106,7 @@ async function MapsWithListings({ posterKey }: { posterKey?: string }) {
       listings={allListings.map((item) => userListingToMapSample(item, isLoggedIn))}
       utilities={utilities}
       isLoggedIn={isLoggedIn}
+      account={account}
       amenityFilterGroups={amenityFilters.groups}
       specialAmenityLabels={amenityFilters.specialLabels}
     />

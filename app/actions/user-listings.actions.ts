@@ -34,6 +34,8 @@ import {
   type NestListing,
   type NestListingsPage,
 } from '@/lib/nest-listings-map';
+import { MAX_ZONES_PER_LISTING, ZONES_DRAFT_FIELD, type ZoneDraft } from '@/lib/listing-zones';
+import type { MyListingSort, MyListingView } from '@/lib/my-listings-query';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
@@ -247,6 +249,41 @@ function collectImageFiles(formData: FormData): File[] {
   }) as File[];
 }
 
+function parseZoneDrafts(formData: FormData): ZoneDraft[] {
+  try {
+    const rows: unknown = JSON.parse(asTrimmed(formData, ZONES_DRAFT_FIELD) || '[]');
+    if (!Array.isArray(rows)) return [];
+    return (rows as ZoneDraft[])
+      .filter((row) => row && typeof row === 'object')
+      .slice(0, MAX_ZONES_PER_LISTING);
+  } catch {
+    return [];
+  }
+}
+
+/** Bật nhiều khu rồi tạo các khu giữ tạm trên form. Trả mô tả lỗi, null = xong. */
+async function createZoneDrafts(listingId: string, zones: ZoneDraft[]): Promise<string | null> {
+  const base = `/${encodeURIComponent(listingId)}`;
+  const enabled = await apiJson(`${base}/zone-settings`, {
+    method: 'PATCH',
+    body: JSON.stringify({ isMultiZone: true }),
+  });
+  if (!enabled.ok) return `khu & phòng: ${enabled.error}`;
+
+  const failed: string[] = [];
+  for (const { generate, ...zone } of zones) {
+    const res = await apiJson(`${base}/zones`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...zone,
+        ...(generate && generate.count > 0 ? { rooms: { generate } } : {}),
+      }),
+    });
+    if (!res.ok) failed.push(`khu ${zone.code}: ${res.error}`);
+  }
+  return failed.length ? failed.join('; ') : null;
+}
+
 function revalidateListingPaths(listingId?: string | null) {
   revalidatePath('/dashboard/tin-dang');
   revalidatePath('/tin-dang-tro');
@@ -263,6 +300,66 @@ export async function getMyUserListings(): Promise<UserListing[]> {
   const result = await apiJson<NestListingsPage>(`/mine?limit=100`);
   if (!result.ok) return [];
   return (result.data.items || []).map(mapNestListingToUserListing);
+}
+
+export type MyListingsQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  view?: MyListingView;
+  roomTypeId?: number;
+  sort?: MyListingSort;
+};
+
+export type MyListingsPage = {
+  items: UserListing[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
+/** Tin của tôi — phân trang và lọc ở server (tìm theo tiêu đề / mã, trạng thái, loại phòng, sắp xếp) */
+export async function getMyUserListingsPage(query: MyListingsQuery = {}): Promise<MyListingsPage> {
+  const page = Math.max(1, Math.trunc(query.page ?? 1) || 1);
+  const limit = Math.min(100, Math.max(1, Math.trunc(query.limit ?? 10) || 10));
+  const empty: MyListingsPage = { items: [], total: 0, page, limit, totalPages: 1 };
+
+  const profile = await getMyProfile();
+  if (!profile?.id) return empty;
+
+  const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+  const search = query.search?.trim();
+  if (search) qs.set('search', search);
+  if (query.roomTypeId && Number.isFinite(query.roomTypeId)) qs.set('roomTypeId', String(query.roomTypeId));
+  if (query.sort) qs.set('sort', query.sort);
+  switch (query.view) {
+    case 'active': // đã duyệt và còn hạn
+      qs.set('status', 'approved');
+      qs.set('validity', 'valid');
+      break;
+    case 'expired': // đã duyệt nhưng quá hạn
+      qs.set('status', 'approved');
+      qs.set('validity', 'expired');
+      break;
+    case 'pending':
+    case 'rejected':
+    case 'draft':
+      qs.set('status', query.view);
+      break;
+    default:
+      break;
+  }
+
+  const result = await apiJson<NestListingsPage>(`/mine?${qs.toString()}`);
+  if (!result.ok) return empty;
+  return {
+    items: (result.data.items || []).map(mapNestListingToUserListing),
+    total: Number(result.data.total) || 0,
+    page: Number(result.data.page) || page,
+    limit: Number(result.data.limit) || limit,
+    totalPages: Math.max(1, Number(result.data.totalPages) || 1),
+  };
 }
 
 export async function getMyUserListing(id: string): Promise<UserListing | null> {
@@ -444,8 +541,9 @@ export type NearbyListingItem = {
   distanceKm: number;
   /** Tin hết hạn — API vẫn trả nhưng xếp cuối */
   isExpired: boolean;
-  /** Cơ sở nhiều khu: đã có phòng nhưng không còn phòng trống */
+  /** Hết phòng: nhiều khu không còn phòng trống, hoặc phòng lẻ đã cho thuê */
   isFull: boolean;
+  isRented?: boolean;
   isMultiZone: boolean;
   /** Giá cao nhất giữa các khu / phòng (chỉ cơ sở nhiều khu) */
   priceMax?: number;
@@ -518,6 +616,7 @@ export async function getNearbyListingsAction(opts: {
           : 0,
         isExpired: row.isExpired === true,
         isFull: row.isFull === true,
+        isRented: row.isMultiZone !== true && row.isFull === true,
         isMultiZone: row.isMultiZone === true,
         ...(row.isMultiZone === true
           ? {
@@ -781,7 +880,13 @@ async function saveUserListingFromForm(
     contactPhone,
     status: toNestListingStatus(status),
     expiredAt: existing?.expiresAt || defaultExpiresAt(now, 30),
-    deposit: asNumber(formData, 'deposit', existing?.deposit ?? 0),
+    // Nhiều khu: form không có ô cọc chung (nhập theo khu) → giữ nguyên giá trị đã lưu
+    deposit: isMultiZone
+      ? existing?.deposit ?? 0
+      : asNumber(formData, 'deposit', existing?.deposit ?? 0),
+    depositMonths: isMultiZone
+      ? existing?.depositMonths ?? null
+      : asNumber(formData, 'depositMonths') || null,
     electricityPrice: asNumber(formData, 'electricPrice', existing?.electricPrice ?? 3500),
     waterPrice: asNumber(formData, 'waterPrice', existing?.waterPrice ?? 20000),
     serviceFee: asNumber(formData, 'serviceFee', existing?.serviceFee ?? 0),
@@ -817,17 +922,47 @@ async function saveUserListingFromForm(
     amenityLabels: amenities.length > 0 ? amenities : existing?.amenities || [],
   };
 
-  const result = await apiJson<NestListing>('/upsert-full', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-    // Chỉ gửi tin đi duyệt mới kèm token; nháp được NestJS bỏ qua (skipIf: isDraftSave)
-    ...(isDraft ? {} : { headers: turnstileForwardHeaders(asTrimmed(formData, TURNSTILE_FIELD)) }),
-  });
+  // Chỉ gửi tin đi duyệt mới kèm token; nháp được NestJS bỏ qua (skipIf: isDraftSave)
+  const upsert = (body: object, submit: boolean) =>
+    apiJson<NestListing>('/upsert-full', {
+      method: 'POST',
+      body: JSON.stringify(body),
+      ...(submit ? { headers: turnstileForwardHeaders(asTrimmed(formData, TURNSTILE_FIELD)) } : {}),
+    });
+
+  // Khu chỉ tạo được khi tin đã tồn tại → có khu giữ tạm trên form thì lưu nháp, tạo khu, rồi mới gửi duyệt.
+  // Làm trọn trong 1 action: lúc rời trang, trình duyệt không còn nhận được kết quả để gọi tiếp.
+  const zoneDrafts = opts.mode === 'create' && isMultiZone ? parseZoneDrafts(formData) : [];
+  const draftFirst = zoneDrafts.length > 0;
+
+  let result = await upsert(
+    draftFirst ? { ...payload, status: toNestListingStatus('draft') } : payload,
+    !isDraft && !draftFirst,
+  );
   if (!result.ok) {
     return { error: result.error, message: null };
   }
 
-  const listing = mapNestListingToUserListing(result.data);
+  let listing = mapNestListingToUserListing(result.data);
+
+  if (draftFirst) {
+    // Tin đã tồn tại: trả kèm listingId để lần bấm sau cập nhật tin này, không tạo tin trùng
+    const keptAsDraft = (error: string): UserListingFormState => {
+      revalidateListingPaths(listing.id);
+      return { error, message: null, listingId: listing.id, savedImageUrls: listing.images || [] };
+    };
+    const zoneError = await createZoneDrafts(listing.id, zoneDrafts);
+    if (zoneError) return keptAsDraft(`Tin đã lưu nháp nhưng chưa tạo được ${zoneError}`);
+    if (!isDraft) {
+      result = await upsert({ ...payload, id: listing.id }, true);
+      if (!result.ok) {
+        return keptAsDraft(`Tin và khu đã lưu nháp nhưng chưa gửi duyệt được: ${result.error}`);
+      }
+      listing = mapNestListingToUserListing(result.data);
+    }
+    revalidatePath('/maps');
+  }
+
   revalidateListingPaths(listing.id);
 
   return {
@@ -971,6 +1106,22 @@ export async function getListingRenewalDaysAction(): Promise<number> {
   if (!result.ok) return 15;
   const days = Number(result.data.days);
   return Number.isFinite(days) && days >= 1 ? Math.trunc(days) : 15;
+}
+
+/** Chủ tin đánh dấu phòng lẻ đã cho thuê / còn trống. */
+export async function setListingRentedAction(
+  id: string,
+  rented: boolean,
+): Promise<{ error: string | null }> {
+  const listingId = String(id || '').trim();
+  if (!listingId) return { error: 'Thiếu mã tin đăng.' };
+  const result = await apiJson(`/${encodeURIComponent(listingId)}/rented`, {
+    method: 'PATCH',
+    body: JSON.stringify({ rented }),
+  });
+  if (!result.ok) return { error: result.error };
+  revalidateListingPaths(listingId);
+  return { error: null };
 }
 
 export async function renewUserListingAction(formData: FormData) {

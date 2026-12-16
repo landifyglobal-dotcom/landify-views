@@ -24,6 +24,7 @@ export type NestListingAmenityRow = {
 
 export type NestListingProperty = {
   deposit?: string | number | null;
+  depositMonths?: number | null;
   electricityPrice?: string | number | null;
   waterPrice?: string | number | null;
   serviceFee?: string | number | null;
@@ -262,6 +263,7 @@ export function mapNestListingToUserListing(row: NestListing): UserListing {
         ? Number(extra.mapPriority)
         : undefined,
     deposit: asNumber(props?.deposit),
+    depositMonths: Number(props?.depositMonths) || undefined,
     electricPrice: asNumber(props?.electricityPrice, 3500),
     waterPrice: asNumber(props?.waterPrice, 20000),
     serviceFee: asNumber(props?.serviceFee),

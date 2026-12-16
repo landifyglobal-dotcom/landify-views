@@ -3,6 +3,7 @@
  * 1 tin = 1 cơ sở (1 điểm trên bản đồ); mỗi khu có giá / loại / DT / ảnh riêng;
  * mỗi phòng có trạng thái trống / có người ở / đang sửa.
  */
+import { formatDeposit } from '@/lib/deposit';
 import type { SampleRoomListing } from '@/lib/sample-room-listings';
 
 export type ListingRoomStatus = 'vacant' | 'occupied' | 'maintenance';
@@ -28,6 +29,7 @@ export type ListingZoneItem = {
   price: number | null;
   area: number | null;
   deposit: number | null;
+  depositMonths: number | null;
   description: string | null;
   images: string[];
   sortOrder: number;
@@ -40,13 +42,17 @@ export type ListingZoneItem = {
 /** Trường thêm trên tin (SampleRoomListing) cho cơ sở nhiều khu */
 export type ListingZoneFields = {
   isMultiZone?: boolean;
+  /** Cọc theo số tháng tiền phòng (có giá trị thì `deposit` bằng 0) */
+  depositMonths?: number;
   /** Hiển thị mặc định do người đăng chọn */
   displayMode?: ListingDisplayMode;
   priceMax?: number;
   totalRooms?: number;
   vacantRooms?: number;
-  /** Đã có phòng nhưng không còn phòng trống */
+  /** Hết phòng: nhiều khu không còn phòng trống, hoặc phòng lẻ đã cho thuê */
   isFull?: boolean;
+  /** Phòng lẻ được chủ tin đánh dấu đã cho thuê */
+  isRented?: boolean;
   /** Backend tính: expired_at < now */
   isExpired?: boolean;
   zones?: ListingZoneItem[];
@@ -114,6 +120,7 @@ export function mapNestZone(raw: Record<string, unknown>): ListingZoneItem {
     price: num(raw.price),
     area: num(raw.area),
     deposit: num(raw.deposit),
+    depositMonths: num(raw.depositMonths),
     description: raw.description ? String(raw.description) : null,
     images: Array.isArray(raw.images) ? (raw.images as unknown[]).map(String).filter(Boolean) : [],
     sortOrder: num(raw.sortOrder) ?? 0,
@@ -137,13 +144,70 @@ export function mapNestZoneFields(row: Record<string, unknown>): ListingZoneFiel
     totalRooms: num(row.totalRooms) ?? undefined,
     vacantRooms: num(row.vacantRooms) ?? undefined,
     isFull: row.isFull === true,
+    isRented: !isMultiZone && (row.rentedAt != null || row.isFull === true),
     ...(typeof row.isExpired === 'boolean' ? { isExpired: row.isExpired } : {}),
     zones: isMultiZone ? zones : [],
   };
 }
 
+/** Khu giữ tạm trên form đăng tin — chỉ ghi vào hệ thống cùng lúc lưu tin */
+export type ZoneDraft = {
+  code: string;
+  name: string | null;
+  roomTypeId: number | null;
+  price: number | null;
+  area: number | null;
+  deposit: number | null;
+  depositMonths: number | null;
+  description: string | null;
+  images: string[];
+  isActive: boolean;
+  /** Dãy phòng tạo nhanh cùng khu */
+  generate?: { start: number; count: number; floor?: number };
+};
+
+/** Tên field chứa danh sách ZoneDraft (JSON) trong FormData */
+export const ZONES_DRAFT_FIELD = 'zonesDraft';
+export const MAX_ZONES_PER_LISTING = 26;
+
 export function zoneLabel(zone: { code: string; name?: string | null }) {
   return `Khu ${zone.code}${zone.name ? ` · ${zone.name}` : ''}`;
+}
+
+/**
+ * Tiền cọc hiển thị của tin. Cơ sở nhiều khu nhập cọc theo từng khu (khu chưa nhập thì
+ * dùng cọc chung của tin cũ, nếu có) → một giá trị, hoặc khoảng "thấp – cao".
+ */
+export function depositText(
+  listing: ListingZoneFields & { deposit: number; price?: number },
+  format: (value: number) => string,
+): string {
+  if (!listing.isMultiZone) return formatDeposit(listing, listing.price, format);
+
+  const zones = (listing.zones ?? []).filter((zone) => zone.isActive !== false);
+  const common = { deposit: listing.deposit || null, depositMonths: listing.depositMonths ?? null };
+  const entries = zones.flatMap((zone) => {
+    const source = zone.deposit != null || zone.depositMonths != null ? zone : common;
+    if (source.deposit == null && source.depositMonths == null) return [];
+    return [{ deposit: source.deposit, depositMonths: source.depositMonths, price: zone.price }];
+  });
+  if (!entries.length) {
+    if (zones.length) return 'Chưa nhập';
+    return common.depositMonths ? `${common.depositMonths} tháng` : 'Theo từng khu';
+  }
+  if (zones.length === 1) return formatDeposit(entries[0], entries[0].price, format);
+
+  const range = (values: number[], text: (value: number) => string, unit = '') => {
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    return min === max ? `${text(min)}${unit}` : `${text(min)} – ${text(max)}${unit}`;
+  };
+  const months = entries.flatMap((e) => (e.depositMonths ? [e.depositMonths] : []));
+  const amounts = entries.flatMap((e) => (!e.depositMonths && e.deposit != null ? [e.deposit] : []));
+  return [
+    ...(months.length ? [range(months, String, ' tháng')] : []),
+    ...(amounts.length ? [range(amounts, format)] : []),
+  ].join(' / ');
 }
 
 export function hasZones(listing: ListingZoneFields): boolean {
@@ -152,7 +216,8 @@ export function hasZones(listing: ListingZoneFields): boolean {
 
 /** "5/12 phòng trống" | "Hết phòng" | null (tin thường) */
 export function vacancyLabel(listing: ListingZoneFields): string | null {
-  if (!listing.isMultiZone || !listing.totalRooms) return null;
+  if (!listing.isMultiZone) return listing.isRented ? 'Đã cho thuê' : null;
+  if (!listing.totalRooms) return null;
   if (!listing.vacantRooms) return 'Hết phòng';
   return `${listing.vacantRooms}/${listing.totalRooms} phòng trống`;
 }
@@ -184,7 +249,9 @@ export function expandListingsByZone<T extends SampleRoomListing>(listings: T[])
         area: zone.area ?? listing.area,
         roomType: zone.roomType || listing.roomType,
         roomTypeId: zone.roomTypeId ?? listing.roomTypeId,
-        deposit: zone.deposit ?? listing.deposit,
+        ...(zone.deposit != null || zone.depositMonths != null
+          ? { deposit: zone.deposit ?? 0, depositMonths: zone.depositMonths ?? undefined }
+          : {}),
         images: zone.images.length ? zone.images : listing.images,
         totalRooms: zone.totalRooms,
         vacantRooms: zone.vacantRooms,

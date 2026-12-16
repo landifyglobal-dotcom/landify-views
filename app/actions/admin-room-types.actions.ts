@@ -148,6 +148,15 @@ export async function getRoomTypesForListingForm(): Promise<string[]> {
   return names.length > 0 ? names : [...ROOM_TYPE_OPTIONS];
 }
 
+/** Loại phòng đang bật (id + tên) cho bộ lọc danh sách */
+export async function getRoomTypeFilterOptions(): Promise<Array<{ id: number; name: string }>> {
+  const result = await apiJson<unknown>(PUBLIC_API, { auth: false });
+  if (!result.ok) return [];
+  return normalizeRoomTypes(result.data)
+    .filter((item) => item.isActive)
+    .map(({ id, name }) => ({ id, name }));
+}
+
 export async function createRoomTypeAction(
   _prev: RoomTypeFormState,
   formData: FormData,

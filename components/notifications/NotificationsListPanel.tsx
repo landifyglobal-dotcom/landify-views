@@ -8,9 +8,9 @@ import {
 } from '@/app/actions/notifications.actions';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { NOTIFICATIONS_PAGE_SIZE, pageWindow } from '@/lib/notification-paging';
+import { NOTIFICATIONS_CHANGED_EVENT } from '@/components/notifications/unread-count';
 import { useMemo, useState, useTransition } from 'react';
-
-export const ADMIN_BADGES_REFRESH_EVENT = 'landify:admin-badges-refresh';
 
 const CALENDAR_ICON = 'M4 10h16M8.5 3.5v4M15.5 3.5v4M6 5.5h12a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2Z';
 const PENDING_ICON = 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z';
@@ -137,6 +137,12 @@ const TYPE_META: Record<
     iconPath: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
     tone: 'border-amber-200 bg-amber-50 text-amber-700',
   },
+  // Thông báo hệ thống do admin gửi hàng loạt (trang Gửi thông báo)
+  broadcast: {
+    label: 'Thông báo hệ thống',
+    iconPath: 'M4 10v4h3l5 4V6L7 10H4Zm12.5 2a3.5 3.5 0 0 0-1.6-2.9m1.6-3.1a7 7 0 0 1 0 12',
+    tone: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+  },
 };
 
 function typeMeta(type: string | null) {
@@ -148,7 +154,7 @@ function typeMeta(type: string | null) {
   };
 }
 
-function formatWhen(iso: string) {
+export function formatWhen(iso: string) {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '—';
   return d.toLocaleString('vi-VN', {
@@ -160,7 +166,7 @@ function formatWhen(iso: string) {
   });
 }
 
-function NotificationIcon({ type }: { type: string | null }) {
+export function NotificationIcon({ type }: { type: string | null }) {
   const meta = typeMeta(type);
   return (
     <span
@@ -203,6 +209,7 @@ export function NotificationsListPanel({
   scope = 'mine',
   filter,
   basePath,
+  page = 1,
 }: {
   items: AppNotification[];
   total: number;
@@ -212,6 +219,8 @@ export function NotificationsListPanel({
   scope?: 'mine' | 'all';
   filter: 'all' | 'unread' | 'read';
   basePath: string;
+  /** Trang đang xem (mỗi trang NOTIFICATIONS_PAGE_SIZE thông báo) */
+  page?: number;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -251,8 +260,8 @@ export function NotificationsListPanel({
 
   const afterRead = () => {
     router.refresh();
-    // Menu admin không render lại theo trang → báo để cập nhật số chưa đọc ngay
-    window.dispatchEvent(new Event(ADMIN_BADGES_REFRESH_EVENT));
+    // Menu không render lại theo trang → báo để cập nhật số chưa đọc ngay
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
   };
 
   const canMarkAll = scope === 'mine' && filter !== 'read' && unreadCount > 0;
@@ -263,10 +272,12 @@ export function NotificationsListPanel({
     { value: 'read', label: 'Đã đọc' },
   ];
 
-  const buildHref = (status: typeof filter, nextScope: typeof scope) => {
+  const lastPage = Math.max(1, Math.ceil(total / NOTIFICATIONS_PAGE_SIZE));
+  const buildHref = (status: typeof filter, nextScope: typeof scope, nextPage = 1) => {
     const qs = new URLSearchParams();
     if (nextScope === 'all') qs.set('scope', 'all');
     if (status !== 'all') qs.set('status', status);
+    if (nextPage > 1) qs.set('page', String(nextPage));
     const query = qs.toString();
     return query ? `${basePath}?${query}` : basePath;
   };
@@ -290,6 +301,15 @@ export function NotificationsListPanel({
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500">
+          {/* Admin chỉnh tuỳ chọn ngay trên trang /admin/notifications */}
+          {mode !== 'admin' ? (
+            <Link
+              href="/dashboard/settings?tab=notifications"
+              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              ⚙ Cài đặt thông báo
+            </Link>
+          ) : null}
           <span className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium">
             {total} thông báo
           </span>
@@ -445,6 +465,57 @@ export function NotificationsListPanel({
           })}
         </ul>
       )}
+
+      {lastPage > 1 ? (
+        <nav aria-label="Phân trang thông báo" className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p className="text-xs text-slate-500">
+            Trang {page}/{lastPage} · {total} thông báo
+          </p>
+          <div className="flex flex-wrap items-center gap-1">
+            {page > 1 ? (
+              <Link
+                href={buildHref(filter, scope, page - 1)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                ← Trước
+              </Link>
+            ) : (
+              <span className="rounded-lg border border-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-300">← Trước</span>
+            )}
+            {pageWindow(page, lastPage).map((n, i) =>
+              n === 'gap' ? (
+                <span key={`gap-${i}`} className="px-1 text-xs text-slate-400">
+                  …
+                </span>
+              ) : (
+                <Link
+                  key={n}
+                  href={buildHref(filter, scope, n)}
+                  aria-current={n === page ? 'page' : undefined}
+                  className={[
+                    'min-w-8 rounded-lg border px-2.5 py-1.5 text-center text-xs font-semibold',
+                    n === page
+                      ? 'border-teal-700 bg-teal-700 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                  ].join(' ')}
+                >
+                  {n}
+                </Link>
+              ),
+            )}
+            {page < lastPage ? (
+              <Link
+                href={buildHref(filter, scope, page + 1)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Sau →
+              </Link>
+            ) : (
+              <span className="rounded-lg border border-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-300">Sau →</span>
+            )}
+          </div>
+        </nav>
+      ) : null}
     </section>
   );
 }

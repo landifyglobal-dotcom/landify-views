@@ -2,29 +2,15 @@
 
 import { getAccessToken } from '@/lib/cookies';
 import { getNestApiBaseUrl } from '@/lib/nest-api';
-
-export type EmailNotificationPrefs = {
-  enabled: boolean;
-  listings: boolean;
-  appointments: boolean;
-  reports: boolean;
-  moderation: boolean;
-};
+import {
+  normalizeNotificationPrefs,
+  type NotificationPrefs,
+  type NotificationPrefsPatch,
+} from '@/lib/notification-preferences';
 
 const URL_PATH = `${getNestApiBaseUrl()}/auth/notification-preferences`;
 
-function normalize(raw: unknown): EmailNotificationPrefs {
-  const row = (raw || {}) as Record<string, unknown>;
-  return {
-    enabled: row.enabled !== false,
-    listings: row.listings !== false,
-    appointments: row.appointments !== false,
-    reports: row.reports !== false,
-    moderation: row.moderation !== false,
-  };
-}
-
-export async function getEmailNotificationPrefsAction(): Promise<EmailNotificationPrefs | null> {
+export async function getNotificationPrefsAction(): Promise<NotificationPrefs | null> {
   const token = getAccessToken();
   if (!token) return null;
   try {
@@ -32,15 +18,15 @@ export async function getEmailNotificationPrefsAction(): Promise<EmailNotificati
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
-    return res.ok ? normalize(await res.json()) : null;
+    return res.ok ? normalizeNotificationPrefs(await res.json()) : null;
   } catch {
     return null;
   }
 }
 
-export async function updateEmailNotificationPrefsAction(
-  patch: Partial<EmailNotificationPrefs>,
-): Promise<{ ok: true; prefs: EmailNotificationPrefs } | { ok: false; error: string }> {
+export async function updateNotificationPrefsAction(
+  patch: NotificationPrefsPatch,
+): Promise<{ ok: true; prefs: NotificationPrefs } | { ok: false; error: string }> {
   const token = getAccessToken();
   if (!token) return { ok: false, error: 'Vui lòng đăng nhập lại.' };
   try {
@@ -51,7 +37,7 @@ export async function updateEmailNotificationPrefsAction(
       cache: 'no-store',
     });
     if (!res.ok) return { ok: false, error: `Không lưu được tuỳ chọn (lỗi ${res.status}).` };
-    return { ok: true, prefs: normalize(await res.json()) };
+    return { ok: true, prefs: normalizeNotificationPrefs(await res.json()) };
   } catch {
     return { ok: false, error: 'Không kết nối được máy chủ.' };
   }

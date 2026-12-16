@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro, Plus_Jakarta_Sans } from 'next/font/google';
 import { AppLoading } from '@/components/loading/AppLoading';
+import { PushForegroundListener } from '@/components/notifications/PushForegroundListener';
 import {
   BRAND_COLORS,
   BRAND_FAVICON,
@@ -58,6 +59,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="vi" className={`${plusJakarta.variable} ${beVietnam.variable}`}>
       <body className={`${plusJakarta.className} antialiased`}>
         <AppLoading>{children}</AppLoading>
+        {/* Nhận push khi đang mở trang (Firebase chuyển tin vào tab đang hiển thị) */}
+        <PushForegroundListener />
       </body>
     </html>
   );

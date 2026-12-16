@@ -7,6 +7,7 @@ import {
   deleteUserListingAction,
   renewUserListingAction,
 } from '@/app/actions/user-listings.actions';
+import { ListingRentedButton } from '@/components/dashboard/listings/ListingRentedButton';
 
 const btnBase =
   'inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition disabled:cursor-wait disabled:opacity-60 sm:flex-none';
@@ -68,6 +69,8 @@ export function ListingRowActions({
   canRenew,
   renewalDays,
   renewFirst = false,
+  isRented = false,
+  canToggleRented = false,
 }: {
   id: string;
   title: string;
@@ -75,6 +78,8 @@ export function ListingRowActions({
   canRenew: boolean;
   renewalDays: number;
   renewFirst?: boolean;
+  isRented?: boolean;
+  canToggleRented?: boolean;
 }) {
   const renew = canRenew ? (
     <form action={renewUserListingAction} className="flex flex-1 sm:flex-none">
@@ -108,6 +113,14 @@ export function ListingRowActions({
         </Link>
       ) : null}
       {renewFirst ? null : renew}
+      {canToggleRented ? (
+        <ListingRentedButton
+          id={id}
+          title={title}
+          isRented={isRented}
+          className={isRented ? primaryCls : tealCls}
+        />
+      ) : null}
       <Link href={`/dashboard/tin-dang/${id}`} className={neutralCls}>
         <Icon name="view" />
         Xem

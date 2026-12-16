@@ -1,3 +1,4 @@
+import { SCRAPED_LISTINGS_ENABLED } from '@/lib/admin-features';
 import { formatBytes } from '@/lib/format-bytes';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -128,12 +129,14 @@ export function AdminDashboardHome({
         <Link href="/admin/listings" className="rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50">
           Tin đăng người dùng
         </Link>
-        <Link
-          href="/admin/listings-scraped"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50"
-        >
-          Tin thu thập (cào)
-        </Link>
+        {SCRAPED_LISTINGS_ENABLED ? (
+          <Link
+            href="/admin/listings-scraped"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50"
+          >
+            Tin thu thập (cào)
+          </Link>
+        ) : null}
         <Link href="/admin/reports" className="rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50">
           Đi tới báo cáo từ người dùng
         </Link>

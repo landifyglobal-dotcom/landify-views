@@ -3,10 +3,13 @@ import {
   getAdminReviewCountsAction,
   getMyNotificationsAction,
 } from '@/app/actions/notifications.actions';
+import { NOTIFICATIONS_PAGE_SIZE } from '@/lib/notification-paging';
+import { redirect } from 'next/navigation';
 import { AdminReviewQueue } from '@/components/admin/AdminReviewQueue';
 import { NotificationsListPanel } from '@/components/notifications/NotificationsListPanel';
-import { EmailNotificationSettings } from '@/components/dashboard/EmailNotificationSettings';
-import { getEmailNotificationPrefsAction } from '@/app/actions/notification-preferences.actions';
+import { PushNotificationSettings } from '@/components/notifications/PushNotificationSettings';
+import { NotificationPreferences } from '@/components/dashboard/NotificationPreferences';
+import { getNotificationPrefsAction } from '@/app/actions/notification-preferences.actions';
 import { getMyProfile } from '@/app/actions/profile.actions';
 
 type SearchParams = {
@@ -28,7 +31,7 @@ export default async function AdminNotificationsPage({
 
   const query = {
     page,
-    limit: 40,
+    limit: NOTIFICATIONS_PAGE_SIZE,
     isRead: filter === 'unread' ? false : filter === 'read' ? true : null,
   };
   const data =
@@ -36,17 +39,29 @@ export default async function AdminNotificationsPage({
       ? await getAdminNotificationsAction(query)
       : await getMyNotificationsAction(query);
 
-  const [profile, emailPrefs, reviewCounts] = await Promise.all([
+  // Trang vượt quá số trang hiện có → về trang cuối
+  const lastPage = Math.max(1, Math.ceil(data.total / NOTIFICATIONS_PAGE_SIZE));
+  if (page > lastPage && !data.error) {
+    const qs = new URLSearchParams();
+    if (scope === 'all') qs.set('scope', 'all');
+    if (filter !== 'all') qs.set('status', filter);
+    if (lastPage > 1) qs.set('page', String(lastPage));
+    redirect(`/admin/notifications${qs.size ? `?${qs}` : ''}`);
+  }
+
+  const [profile, notificationPrefs, reviewCounts] = await Promise.all([
     getMyProfile(),
-    getEmailNotificationPrefsAction(),
+    getNotificationPrefsAction(),
     getAdminReviewCountsAction(),
   ]);
 
   return (
     <div className="space-y-4">
       <AdminReviewQueue counts={reviewCounts} />
-      <EmailNotificationSettings
-        initial={emailPrefs}
+      {/* Admin không vào được /dashboard/settings → bật thông báo đẩy ngay tại đây */}
+      <PushNotificationSettings />
+      <NotificationPreferences
+        initial={notificationPrefs}
         email={profile?.email}
         isEmailVerified={profile?.isEmailVerified ?? true}
         isStaff
@@ -58,6 +73,7 @@ export default async function AdminNotificationsPage({
         mode="admin"
         scope={scope}
         filter={filter}
+        page={page}
         basePath="/admin/notifications"
       />
     </div>

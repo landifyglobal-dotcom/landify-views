@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ListingCardThumbnails } from '@/components/listings/ListingCardThumbnails';
 import { ReportListingButton } from '@/components/listings/ReportListingButton';
 import { buildListingPublicPath } from '@/lib/listing-slug';
-import { baseListingId, vacancyLabel } from '@/lib/listing-zones';
+import { baseListingId, vacancyLabel, depositText } from '@/lib/listing-zones';
 import { formatVnd, POSTER_TYPE_LABEL, type SampleRoomListing } from '@/lib/sample-room-listings';
 import {
   formatListingTitleTiming,
@@ -310,7 +310,7 @@ export function ListingBrowseCard({
 
         <dl className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
           <div>
-            Cọc <span className="font-semibold text-slate-700">{formatVnd(listing.deposit)}</span>
+            Cọc <span className="font-semibold text-slate-700">{depositText(listing, formatVnd)}</span>
           </div>
           <div>
             Điện <span className="font-semibold text-slate-700">{formatVnd(listing.electricPrice)}</span>

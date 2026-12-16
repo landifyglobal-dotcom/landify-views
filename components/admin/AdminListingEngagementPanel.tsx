@@ -1,4 +1,6 @@
 import type { AdminListingEngagementStats } from '@/app/actions/admin-listings.actions';
+import { StatsDonut } from '@/components/admin/StatsDonut';
+import { colorMapByTotal, STATS_OTHER_COLOR } from '@/lib/stats-palette';
 import Link from 'next/link';
 
 function BucketList({
@@ -63,6 +65,18 @@ function mapBuckets(
   }));
 }
 
+type Bucket = { label: string; count: number };
+
+/** Dòng cho biểu đồ tròn; màu lấy theo nhãn từ bảng màu dùng chung giữa các biểu đồ cùng chiều dữ liệu */
+function donutRows(items: Bucket[], colors: Map<string, string>) {
+  return items.map((item) => ({
+    key: item.label,
+    label: item.label,
+    value: item.count,
+    color: colors.get(item.label) ?? STATS_OTHER_COLOR,
+  }));
+}
+
 export function AdminListingEngagementPanel({
   stats,
   variant = 'full',
@@ -84,6 +98,9 @@ export function AdminListingEngagementPanel({
   const interestRooms = mapBuckets(stats.interest.byRoomType, 'room');
   const interestPrices = mapBuckets(stats.interest.byPriceBand, 'price');
   const interestDistricts = mapBuckets(stats.interest.byDistrict, 'district');
+  const roomColors = colorMapByTotal(viewRooms, interestRooms);
+  const priceColors = colorMapByTotal(viewPrices, interestPrices);
+  const districtColors = colorMapByTotal(viewDistricts, interestDistricts);
 
   return (
     <section className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm">
@@ -179,6 +196,65 @@ export function AdminListingEngagementPanel({
             limit={limit}
             barClass="bg-lime-600/80"
           />
+        </div>
+      ) : null}
+
+      {isFull ? (
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold text-slate-900">Biểu đồ tròn</h3>
+          <p className="mt-0.5 text-[11px] text-slate-500">
+            Tỷ trọng lượt xem và lượt quan tâm theo từng nhóm; cùng một nhóm luôn cùng màu giữa các biểu đồ.
+          </p>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <StatsDonut
+              title="Lượt xem theo loại phòng"
+              unit="lượt"
+              fallbackColor="#0d9488"
+              rows={donutRows(viewRooms, roomColors)}
+            />
+            <StatsDonut
+              title="Lượt quan tâm theo loại phòng"
+              unit="lượt"
+              fallbackColor="#10b981"
+              rows={donutRows(interestRooms, roomColors)}
+            />
+            <StatsDonut
+              title="Lượt xem theo khoảng giá"
+              unit="lượt"
+              fallbackColor="#0d9488"
+              rows={donutRows(viewPrices, priceColors)}
+            />
+            <StatsDonut
+              title="Lượt quan tâm theo khoảng giá"
+              unit="lượt"
+              fallbackColor="#10b981"
+              rows={donutRows(interestPrices, priceColors)}
+            />
+            <StatsDonut
+              title="Lượt xem theo khu vực"
+              unit="lượt"
+              fallbackColor="#0d9488"
+              rows={donutRows(viewDistricts, districtColors)}
+            />
+            <StatsDonut
+              title="Lượt quan tâm theo khu vực"
+              unit="lượt"
+              fallbackColor="#10b981"
+              rows={donutRows(interestDistricts, districtColors)}
+            />
+            <StatsDonut
+              title="Lượt xem theo diện tích"
+              unit="lượt"
+              fallbackColor="#0d9488"
+              rows={donutRows(viewAreas, colorMapByTotal(viewAreas))}
+            />
+            <StatsDonut
+              title="Lượt xem theo người đăng"
+              unit="lượt"
+              fallbackColor="#0d9488"
+              rows={donutRows(viewPosters, colorMapByTotal(viewPosters))}
+            />
+          </div>
         </div>
       ) : null}
     </section>

@@ -1,6 +1,7 @@
 'use client';
 
 import { AppLogo } from '@/components/layout/AppLogo';
+import { UnreadBadge, useUnreadNotificationCount } from '@/components/notifications/unread-count';
 import { cn } from '@/lib/cn';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -148,12 +149,15 @@ function MenuItem({
   collapsed,
   pathname,
   onNavigate,
+  count = 0,
 }: {
   item: NavItem;
   active: boolean;
   collapsed: boolean;
   pathname: string;
   onNavigate?: () => void;
+  /** Số chưa đọc hiện trên icon */
+  count?: number;
 }) {
   const hasChildren = Array.isArray(item.children) && item.children.length > 0;
   const childActive = hasChildren
@@ -208,8 +212,12 @@ function MenuItem({
             collapsed && 'justify-center px-2',
           )}
           title={collapsed ? item.label : undefined}
+          aria-label={count > 0 ? `${item.label}: ${count} chưa đọc` : undefined}
         >
-          <Icon name={item.icon} />
+          <span className="relative inline-flex shrink-0">
+            <Icon name={item.icon} />
+            <UnreadBadge count={count} className="-top-2 -right-2.5" />
+          </span>
           <span className={cn('truncate', collapsed && 'hidden')}>{item.label}</span>
         </Link>
       )}
@@ -258,6 +266,7 @@ export function SidebarClient({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [unread] = useUnreadNotificationCount();
 
   useEffect(() => {
     const saved = window.localStorage.getItem('landifi-theme');
@@ -298,8 +307,9 @@ export function SidebarClient({
         type="button"
         onClick={() => setMobileOpen(true)}
         className="fixed left-3 top-3 z-40 rounded-lg border border-[var(--side-border)] bg-[var(--side-bg)] p-2 text-[var(--side-item)] shadow lg:hidden"
-        aria-label="Mở menu"
+        aria-label={unread > 0 ? `Mở menu: ${unread} thông báo chưa đọc` : 'Mở menu'}
       >
+        <UnreadBadge count={unread} />
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
           <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" />
         </svg>
@@ -365,6 +375,7 @@ export function SidebarClient({
               collapsed={collapsed}
               pathname={pathname}
               onNavigate={() => setMobileOpen(false)}
+              count={item.href === '/dashboard/notifications' ? unread : 0}
             />
           ))}
         </nav>

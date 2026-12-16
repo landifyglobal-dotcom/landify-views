@@ -63,21 +63,12 @@ function countWords(text: string) {
 export function ListingContentAssistant({
   listingId,
   onAccepted,
-  beforeGenerate,
-  ensureListingId,
   note,
   compact = false,
 }: {
   listingId: string | null | undefined;
   /** Sau khi chấp nhận — vd. form đăng tin điền lại ô tiêu đề / mô tả */
   onAccepted?: (content: { title: string; description: string }) => void;
-  /** Gọi trước khi tạo (vd. lưu nháp để AI dùng dữ liệu mới nhất) */
-  beforeGenerate?: () => Promise<unknown>;
-  /**
-   * Form đăng tin: lưu nháp (tạo tin nếu chưa có) rồi trả id — AI đọc dữ liệu từ tin đã lưu.
-   * Trả `error` → dừng, không gọi AI (tránh tạo nội dung từ dữ liệu cũ / trừ lượt vô ích).
-   */
-  ensureListingId?: () => Promise<{ listingId: string } | { error: string }>;
   /** Ghi chú hiển thị dưới tiêu đề (vd. AI dùng dữ liệu đã lưu) */
   note?: string | null;
   compact?: boolean;
@@ -96,17 +87,15 @@ export function ListingContentAssistant({
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [withHighlights, setWithHighlights] = useState(true);
-  /** Id tin của bản nháp hiện tại (form đăng tin có thể vừa tạo tin khi bấm tạo) */
-  const [activeListingId, setActiveListingId] = useState<string | null>(null);
   // Turnstile chỉ chạy khi bấm tạo: form đăng tin đã có sẵn 1 ô xác minh cho nút gửi tin,
   // không hiện thêm ô thứ 2. Mỗi lần tạo gắn widget mới → token mới (token dùng 1 lần).
   const [verifying, setVerifying] = useState<{ regenerate: boolean } | null>(null);
   const tokenConsumedRef = useRef(false);
 
-  if (!listingId && !ensureListingId) {
+  if (!listingId) {
     return (
       <p className="rounded-lg border border-dashed border-slate-300 px-3 py-3 text-sm text-slate-500">
-        Lưu nháp tin trước để dùng trợ lý viết nội dung.
+        Trợ lý viết nội dung đọc dữ liệu từ tin đã lưu — bấm &quot;Lưu nháp&quot; để dùng ngay.
       </p>
     );
   }
@@ -114,20 +103,6 @@ export function ListingContentAssistant({
   const flash = (msg: string) => {
     setNotice(msg);
     window.setTimeout(() => setNotice(null), 2500);
-  };
-
-  /** Id tin đã lưu với dữ liệu mới nhất của form; null = dừng (đã hiện lỗi). */
-  const resolveListingId = async (): Promise<string | null> => {
-    if (ensureListingId) {
-      const saved = await ensureListingId();
-      if ('error' in saved) {
-        setError({ ok: false, status: 400, code: 'UNKNOWN', error: saved.error });
-        return null;
-      }
-      return saved.listingId;
-    }
-    await beforeGenerate?.();
-    return listingId ?? null;
   };
 
   const generate = (regenerate: boolean) => {
@@ -144,15 +119,12 @@ export function ListingContentAssistant({
     const { regenerate } = verifying;
     startTransition(async () => {
       try {
-        const id = await resolveListingId();
-        if (!id) return;
-        const res = await createContentDraftAction(id, tone, regenerate, token);
+        const res = await createContentDraftAction(listingId, tone, regenerate, token);
         if (!res.ok) {
           setError(res);
           if (res.fallback) setKit(res.fallback);
           return;
         }
-        setActiveListingId(id);
         setDraftId(res.draftId);
         setDraft(res.draft);
         setTitle(res.draft.title);
@@ -168,9 +140,7 @@ export function ListingContentAssistant({
   const openKit = () => {
     setError(null);
     startTransition(async () => {
-      const id = await resolveListingId();
-      if (!id) return;
-      const res = await getPromptKitAction(id, tone);
+      const res = await getPromptKitAction(listingId, tone);
       if (!res.ok) setError(res);
       else setKit(res);
     });
@@ -179,11 +149,10 @@ export function ListingContentAssistant({
   const finalDescription = composeDescription(description, draft?.highlights ?? [], withHighlights);
 
   const accept = () => {
-    const id = activeListingId || listingId;
-    if (!draftId || !id) return;
+    if (!draftId) return;
     setError(null);
     startTransition(async () => {
-      const res = await acceptContentDraftAction(id, draftId, { title, description: finalDescription });
+      const res = await acceptContentDraftAction(listingId, draftId, { title, description: finalDescription });
       if (!res.ok) {
         setError(res);
         return;
@@ -201,10 +170,9 @@ export function ListingContentAssistant({
   };
 
   const reject = () => {
-    const id = activeListingId || listingId;
-    if (!draftId || !id) return;
+    if (!draftId) return;
     startTransition(async () => {
-      await rejectContentDraftAction(id, draftId);
+      await rejectContentDraftAction(listingId, draftId);
       setDraft(null);
       setDraftId(null);
       flash('Đã bỏ bản nháp.');

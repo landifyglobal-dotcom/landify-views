@@ -30,9 +30,13 @@ import {
   expandListingsByZone,
   vacancyLabel,
   type ListingZoneItem,
+  depositText,
 } from '@/lib/listing-zones';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 import { MapMobileDrawer } from '@/components/maps/MapMobileDrawer';
+import { MapAccountMenu, type MapAccount } from '@/components/maps/MapAccountMenu';
+import { MapNotifications } from '@/components/maps/MapNotifications';
+import { UnreadBadge, useUnreadNotificationCount } from '@/components/notifications/unread-count';
 
 /** auto = theo thiết lập của từng tin; point / zone = người xem chọn */
 type MapViewMode = 'auto' | 'point' | 'zone';
@@ -1411,6 +1415,7 @@ export function RoomListingsMap({
   listings,
   utilities = [],
   isLoggedIn = false,
+  account = null,
   amenityFilterGroups,
   specialAmenityLabels,
   posterScope,
@@ -1418,6 +1423,7 @@ export function RoomListingsMap({
   listings?: SampleRoomListing[];
   utilities?: MapNearbyPlace[];
   isLoggedIn?: boolean;
+  account?: MapAccount | null;
   amenityFilterGroups?: Array<{ id: string; label: string; items: string[] }>;
   specialAmenityLabels?: string[];
   /** Lọc theo người đăng — hiện banner và link quay lại danh sách tin. */
@@ -1489,6 +1495,8 @@ export function RoomListingsMap({
   const [isMobile, setIsMobile] = useState(false);
   /** Điện thoại: thanh menu trái thu gọn, bấm nút ☰ mới trượt ra */
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  // Điện thoại: chuông nằm trong ngăn kéo → hiện số ngay trên nút mở menu
+  const [unread] = useUnreadNotificationCount(isMobile && Boolean(account));
   /** Điện thoại: công cụ vẽ + nút Lớp ẩn mặc định, bật trong menu ☰ */
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>('half');
@@ -3623,9 +3631,10 @@ export function RoomListingsMap({
               type="button"
               onClick={() => setMobileRailOpen(true)}
               className="pointer-events-auto absolute top-3 left-3 z-30 inline-flex h-12 items-center gap-2 rounded-full border border-white/80 bg-white/95 py-1 pr-3.5 pl-1.5 text-slate-700 shadow-[0_6px_20px_rgba(15,23,42,0.22)] backdrop-blur"
-              aria-label="Mở menu"
+              aria-label={unread > 0 ? `Mở menu: ${unread} thông báo chưa đọc` : 'Mở menu'}
               aria-expanded={false}
             >
+              <UnreadBadge count={unread} className="-top-1 -right-1 h-5 min-w-5 text-[11px]" />
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#CCFBF1]">
                 <Image
                   src={BRAND_LOGO.icon}
@@ -3705,6 +3714,7 @@ export function RoomListingsMap({
               setShowLayersPanel(false);
             }}
             isLoggedIn={isLoggedIn}
+            account={account}
             posterScope={posterScope ? { name: posterScope.name, listHref: posterScope.listHref } : null}
           />
         ) : null}
@@ -3813,6 +3823,9 @@ export function RoomListingsMap({
               +
             </PostListingButton>
           </div>
+
+          {account && !isMobile ? <MapNotifications variant="rail" isAdmin={account.isAdmin} /> : null}
+          <MapAccountMenu variant="rail" isLoggedIn={isLoggedIn} account={account} />
         </div>
 
         {/* Main side panel */}
@@ -4416,7 +4429,7 @@ export function RoomListingsMap({
                   <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-xs">
                     <div>
                       <p className="font-semibold text-slate-400">Tiền cọc</p>
-                      <p className="mt-0.5 font-bold text-slate-800">{formatVnd(selected.deposit)}</p>
+                      <p className="mt-0.5 font-bold text-slate-800">{depositText(selected, formatVnd)}</p>
                     </div>
                     <div>
                       <p className="font-semibold text-slate-400">Phí DV</p>

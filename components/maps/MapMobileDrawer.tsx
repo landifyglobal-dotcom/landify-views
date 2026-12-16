@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
+import { MapAccountMenu, type MapAccount } from '@/components/maps/MapAccountMenu';
+import { MapNotifications } from '@/components/maps/MapNotifications';
 import { PostListingButton } from '@/components/marketing/PostListingButton';
 import { BRAND_LOGO, BRAND_LOGO_SIZE, BRAND_NAME } from '@/lib/brand';
 
@@ -23,6 +25,7 @@ type MapMobileDrawerProps = {
   toolsOn: boolean;
   onToggleTools: () => void;
   isLoggedIn: boolean;
+  account?: MapAccount | null;
   /** Đang xem bản đồ tin của 1 người đăng */
   posterScope?: { name: string; listHref: string } | null;
 };
@@ -129,6 +132,7 @@ export function MapMobileDrawer({
   toolsOn,
   onToggleTools,
   isLoggedIn,
+  account,
   posterScope,
 }: MapMobileDrawerProps) {
   useEffect(() => {
@@ -283,6 +287,9 @@ export function MapMobileDrawer({
 
       {/* Đăng tin — điểm nhấn sản phẩm */}
       <div className="shrink-0 space-y-3 border-t border-slate-100 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {account ? <MapNotifications variant="drawer" isAdmin={account.isAdmin} /> : null}
+        <MapAccountMenu variant="drawer" isLoggedIn={isLoggedIn} account={account} />
+
         <PostListingButton
           isLoggedIn={isLoggedIn}
           className="group flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-[#F59E0B] to-[#FBBF24] px-4 py-3 text-left text-slate-900 shadow-[0_10px_24px_rgba(245,158,11,0.35)] transition active:scale-[0.98]"

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDeposit } from '@/lib/deposit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ROOM_STATUS_META,
@@ -203,11 +204,12 @@ export function ListingZonesSection({
 
               {open ? (
                 <div id={panelId} className="space-y-3 px-3 pt-1 pb-3.5">
-                  {zone.deposit != null || zone.description ? (
+                  {zone.deposit != null || zone.depositMonths != null || zone.description ? (
                     <div className="text-sm text-slate-600">
-                      {zone.deposit != null ? (
+                      {zone.deposit != null || zone.depositMonths != null ? (
                         <p>
-                          Tiền cọc <b className="font-semibold text-slate-800">{formatVnd(zone.deposit)}</b>
+                          Tiền cọc{' '}
+                          <b className="font-semibold text-slate-800">{formatDeposit(zone, zone.price, formatVnd)}</b>
                         </p>
                       ) : null}
                       {zone.description ? <p className="mt-1 whitespace-pre-line">{zone.description}</p> : null}

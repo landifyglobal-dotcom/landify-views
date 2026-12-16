@@ -1,4 +1,5 @@
 import { ListingRichDescription } from '@/components/listings/ListingRichDescription';
+import { depositText } from '@/lib/listing-zones';
 import {
   SPECIAL_AMENITIES,
   SPECIAL_AMENITY_NEWLY_BUILT,
@@ -6,6 +7,7 @@ import {
   posterTypeLabel,
   type UserListing,
 } from '@/lib/user-listings';
+import { ListingRentedButton } from '@/components/dashboard/listings/ListingRentedButton';
 import { formatAvailableFromLabel, formatListingDate, formatVnd } from '@/lib/sample-room-listings';
 import { deleteUserListingAndRedirectAction } from '@/app/actions/user-listings.actions';
 import { youtubeEmbedUrl } from '@/lib/listing-media';
@@ -53,9 +55,24 @@ export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
             </div>
           ) : null}
         </div>
-        <span className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800">
-          {USER_LISTING_STATUS_LABEL[listing.status]}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800">
+            {USER_LISTING_STATUS_LABEL[listing.status]}
+          </span>
+          {listing.isRented || listing.isFull ? (
+            <span className="rounded-md border border-sky-200 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-800">
+              {listing.isRented ? 'Đã cho thuê' : 'Hết phòng'}
+            </span>
+          ) : null}
+          {!listing.isMultiZone && (listing.status === 'active' || listing.isRented) ? (
+            <ListingRentedButton
+              id={listing.id}
+              title={listing.title}
+              isRented={Boolean(listing.isRented)}
+              className="rounded-md border border-teal-700 bg-white px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60"
+            />
+          ) : null}
+        </div>
       </div>
 
       {/* Trợ lý viết nội dung (AI tạo bản nháp; tin chỉ đổi khi chấp nhận) */}
@@ -183,7 +200,7 @@ export function UserListingDetailPanel({ listing }: { listing: UserListing }) {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-slate-500">Đặt cọc</dt>
-                <dd className="font-medium text-slate-900">{formatVnd(listing.deposit)}</dd>
+                <dd className="font-medium text-slate-900">{depositText(listing, formatVnd)}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-slate-500">Điện</dt>

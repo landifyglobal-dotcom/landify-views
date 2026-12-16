@@ -1,5 +1,6 @@
 'use client';
 
+import { SCRAPED_LISTINGS_ENABLED } from '@/lib/admin-features';
 import {
   approveAdminListingAction,
   deleteAdminListingAction,
@@ -293,12 +294,14 @@ export function AdminListingsPanel({
             ← Người dùng đăng tin
           </Link>
         ) : null}
-        <Link
-          href={isScraped ? '/admin/listings' : '/admin/listings-scraped'}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          {isScraped ? '→ Tin người dùng đăng' : '→ Tin thu thập (cào)'}
-        </Link>
+        {SCRAPED_LISTINGS_ENABLED ? (
+          <Link
+            href={isScraped ? '/admin/listings' : '/admin/listings-scraped'}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {isScraped ? '→ Tin người dùng đăng' : '→ Tin thu thập (cào)'}
+          </Link>
+        ) : null}
       </div>
 
       <form

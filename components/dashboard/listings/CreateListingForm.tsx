@@ -7,6 +7,7 @@ import {
 } from '@/app/actions/user-listings.actions';
 import { ListingAmenitiesFields, type ListingAmenityGroup, type ListingRentalConditions, type ListingSpecialAmenity } from '@/components/dashboard/listings/ListingAmenitiesFields';
 import { ListingAvailableFromField } from '@/components/dashboard/listings/ListingAvailableFromField';
+import { ListingDepositInput } from '@/components/dashboard/listings/ListingDepositInput';
 import { ListingLocationFields } from '@/components/dashboard/listings/ListingLocationFields';
 import { ListingMoneyInput } from '@/components/dashboard/listings/ListingMoneyInput';
 import {
@@ -14,7 +15,9 @@ import {
   type ListingMediaHandle,
 } from '@/components/dashboard/listings/ListingMediaFields';
 import { ListingBrowseCardPreview } from '@/components/listings/ListingBrowseCardPreview';
+import { ListingZonesDraftEditor } from '@/components/dashboard/listings/ListingZonesDraftEditor';
 import { ListingZonesManager } from '@/components/dashboard/listings/ListingZonesManager';
+import { ZONES_DRAFT_FIELD, type ZoneDraft } from '@/lib/listing-zones';
 import { ListingDescriptionEditor } from '@/components/dashboard/listings/ListingDescriptionEditor';
 import { ListingContentAssistant } from '@/components/dashboard/listings/ListingContentAssistant';
 import {
@@ -36,7 +39,7 @@ import {
   SELECTABLE_POSTER_ROLE_OPTIONS,
 } from '@/lib/poster-role';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 
 const INITIAL: UserListingFormState = { error: null, message: null, listingId: null };
 
@@ -228,6 +231,8 @@ export function CreateListingForm({
   const [zoneCount, setZoneCount] = useState<number | null>(
     initialListing?.isMultiZone ? (initialListing.zones?.length ?? null) : null,
   );
+  /** Tin chưa lưu: khu & phòng giữ tạm trên form, gửi kèm khi lưu tin */
+  const [zoneDrafts, setZoneDrafts] = useState<ZoneDraft[]>([]);
   const [roomType, setRoomType] = useState<string>(defaultRoomType);
   const showBedrooms = shouldShowBedrooms({ roomType, isMultiZone: multiZone });
   const order = stepOrder(multiZone);
@@ -288,94 +293,80 @@ export function CreateListingForm({
     if (step === 3) syncPreviewMeta();
   }, [previewImages, step, syncPreviewMeta]);
 
-  const persistDraft = useCallback(
-    async (opts?: { silent?: boolean; reportErrors?: boolean }) => {
-      if (!allowDraftAutosave || skipLeaveSaveRef.current) return null;
-      const reportError = !opts?.silent || opts?.reportErrors === true;
-      if (maxStepRef.current < 2) return null;
-      const form = formRef.current;
-      if (!form || autosaveLockRef.current) return null;
+  /** CHỈ gọi khi rời trang / chuyển trang — đang thao tác trên form thì không lưu. */
+  const persistDraft = useCallback(async () => {
+    if (!allowDraftAutosave || skipLeaveSaveRef.current) return;
+    if (maxStepRef.current < 2) return;
+    const form = formRef.current;
+    if (!form || autosaveLockRef.current) return;
 
-      const formData = new FormData(form);
-      formData.set('status', 'draft');
+    const formData = new FormData(form);
+    formData.set('status', 'draft');
 
-      if (needsPosterRoleSelection) {
-        const posterType = String(formData.get('posterType') || '').trim();
-        if (!isSelectablePosterRole(posterType)) {
-          if (reportError) {
-            setState({
-              error: 'Vui lòng chọn vai trò người đăng trước khi lưu nháp.',
-              message: null,
-              listingId: null,
-            });
-          }
-          return null;
-        }
+    if (needsPosterRoleSelection) {
+      const posterType = String(formData.get('posterType') || '').trim();
+      if (!isSelectablePosterRole(posterType)) return;
+    }
+
+    const id = draftIdRef.current;
+    if (id) formData.set('id', id);
+
+    const mediaResult = mediaRef.current?.appendToFormData(formData, { allowEmpty: true });
+    if (mediaResult?.error) return;
+
+    autosaveLockRef.current = true;
+    try {
+      const next = id
+        ? await updateUserListingAction(INITIAL, formData)
+        : await createUserListingAction(INITIAL, formData);
+      // Đang chuyển trang thì server action có thể không trả kết quả.
+      // Có kết quả (trang được khôi phục từ bfcache) → nhớ id để không tạo tin trùng.
+      if (next?.listingId) {
+        draftIdRef.current = next.listingId;
+        setDraftId(next.listingId);
       }
-
-      const id = draftIdRef.current;
-      if (id) formData.set('id', id);
-
-      const mediaResult = mediaRef.current?.appendToFormData(formData, { allowEmpty: true });
-      if (mediaResult?.error) {
-        if (reportError) {
-          setState({ error: mediaResult.error, message: null, listingId: null });
-        }
-        return null;
+      if (next?.savedImageUrls?.length) {
+        mediaRef.current?.applySavedUrls(next.savedImageUrls);
       }
+    } finally {
+      autosaveLockRef.current = false;
+    }
+  }, [allowDraftAutosave, needsPosterRoleSelection]);
 
-      autosaveLockRef.current = true;
-      try {
-        const next = id
-          ? await updateUserListingAction(INITIAL, formData)
-          : await createUserListingAction(INITIAL, formData);
-        if (next.listingId) {
-          draftIdRef.current = next.listingId;
-          setDraftId(next.listingId);
-        }
-        if (next.savedImageUrls?.length) {
-          mediaRef.current?.applySavedUrls(next.savedImageUrls);
-        }
-        if (!opts?.silent) {
-          setState(next);
-        } else if (reportError && next.error) {
-          setState(next);
-        }
-        return next;
-      } finally {
-        autosaveLockRef.current = false;
-      }
-    },
-    [allowDraftAutosave, needsPosterRoleSelection],
-  );
-
+  // Chuyển bước KHÔNG lưu nháp (kể cả bước "Khu & phòng") — chỉ ghi nhận đã đi tới bước nào
   useEffect(() => {
     maxStepRef.current = Math.max(maxStepRef.current, step);
-    if (!allowDraftAutosave || step < 2) return;
-    // Bước "Khu & phòng" cần id nháp để gọi API khu — tạo nháp thất bại thì phải báo cho người dùng
-    void persistDraft({
-      silent: true,
-      reportErrors: step === ZONES_STEP && !draftIdRef.current,
-    });
-  }, [step, allowDraftAutosave, persistDraft]);
+  }, [step]);
 
+  // Giữ bản persistDraft mới nhất để effect "rời trang" chỉ cleanup khi thực sự rời form
+  const persistDraftRef = useRef(persistDraft);
   useEffect(() => {
+    persistDraftRef.current = persistDraft;
+  }, [persistDraft]);
+
+  // Phải là layout effect: tới cleanup của useEffect thì formRef / mediaRef đã bị gỡ (null)
+  useLayoutEffect(() => {
     if (!allowDraftAutosave) return;
 
-    const onPageHide = () => {
-      if (maxStepRef.current >= 2 && !skipLeaveSaveRef.current) {
-        void persistDraft({ silent: true });
-      }
+    const hasUnsavedWork = () => maxStepRef.current >= 2 && !skipLeaveSaveRef.current;
+    const saveOnLeave = () => {
+      if (hasUnsavedWork()) void persistDraftRef.current();
     };
-    window.addEventListener('pagehide', onPageHide);
+    // Đóng tab / tải lại: trình duyệt có thể hủy request lưu, nên hỏi lại trước khi rời
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedWork()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    window.addEventListener('pagehide', saveOnLeave);
 
     return () => {
-      window.removeEventListener('pagehide', onPageHide);
-      if (maxStepRef.current >= 2 && !skipLeaveSaveRef.current) {
-        void persistDraft({ silent: true });
-      }
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', saveOnLeave);
+      saveOnLeave();
     };
-  }, [allowDraftAutosave, persistDraft]);
+  }, [allowDraftAutosave]);
 
   const currentStepPanel = () =>
     step === 1
@@ -433,7 +424,8 @@ export function CreateListingForm({
       }
     }
 
-    if (!isDraftSave && multiZone && !zoneCount) {
+    const zoneTotal = draftIdRef.current || initialListing?.id ? zoneCount : zoneDrafts.length;
+    if (!isDraftSave && multiZone && !zoneTotal) {
       setState({
         error: 'Cơ sở nhiều khu cần ít nhất 1 khu — thêm khu ở bước "Khu & phòng".',
         message: null,
@@ -507,12 +499,16 @@ export function CreateListingForm({
           ? await updateUserListingAction(INITIAL, formData)
           : await createUserListingAction(INITIAL, formData);
         setState(next);
-        if (!next.listingId || !next.message) return;
-        draftIdRef.current = next.listingId;
-        setDraftId(next.listingId);
-        if (next.savedImageUrls?.length) {
-          mediaRef.current?.applySavedUrls(next.savedImageUrls);
+        // Tin có thể đã được tạo dù còn lỗi (khu / gửi duyệt) → phải nhớ id trước khi dừng
+        if (next.listingId) {
+          if (!updating && multiZone) setZoneCount(zoneDrafts.length);
+          draftIdRef.current = next.listingId;
+          setDraftId(next.listingId);
+          if (next.savedImageUrls?.length) {
+            mediaRef.current?.applySavedUrls(next.savedImageUrls);
+          }
         }
+        if (!next.listingId || !next.message) return;
         if (opts.status !== 'draft') {
           skipLeaveSaveRef.current = true;
         }
@@ -547,32 +543,10 @@ export function CreateListingForm({
       : (initialListing?.images || []).map((url, priority) => ({ url, priority }));
 
   const listingIdForForm = draftId || initialListing?.id;
+  /** Ảnh đã có URL thật (chọn được làm ảnh riêng của khu) */
+  const savedPreviewImages = previewImages.filter((url) => /^https?:\/\//.test(url) || url.startsWith('/'));
 
   /** Nội dung AI đã chấp nhận → điền lại ô tiêu đề / mô tả của form (input không kiểm soát) */
-  /**
-   * Trợ lý AI đọc dữ liệu từ tin ĐÃ LƯU (không phải form) → lưu nháp trước rồi trả id tin.
-   * - Chờ lượt tự lưu đang chạy (đổi bước) xong, tránh bỏ qua lần lưu.
-   * - Lưu lỗi → trả error, không gọi AI.
-   * - Đang sửa tin không phải nháp: không tự lưu (lưu sẽ gửi duyệt lại) → AI dùng dữ liệu đã lưu.
-   */
-  const ensureSavedForAi = useCallback(async (): Promise<{ listingId: string } | { error: string }> => {
-    for (let i = 0; i < 60 && autosaveLockRef.current; i += 1) {
-      await new Promise((resolve) => window.setTimeout(resolve, 150));
-    }
-    if (autosaveLockRef.current) return { error: 'Đang lưu tin — vui lòng thử lại sau giây lát.' };
-
-    if (allowDraftAutosave) {
-      maxStepRef.current = Math.max(maxStepRef.current, 2);
-      const saved = await persistDraft({ silent: true });
-      if (saved?.error) return { error: `Chưa lưu được nháp: ${saved.error}` };
-      if (!saved && !draftIdRef.current) {
-        return { error: 'Chưa lưu được nháp tin — kiểm tra lại thông tin bước 1 rồi thử lại.' };
-      }
-    }
-    const id = draftIdRef.current || initialListing?.id;
-    return id ? { listingId: id } : { error: 'Chưa có tin để tạo nội dung — hãy lưu nháp trước.' };
-  }, [allowDraftAutosave, initialListing?.id, persistDraft]);
-
   const applyGeneratedContent = ({ title, description }: { title: string; description: string }) => {
     const form = formRef.current;
     if (!form) return;
@@ -653,9 +627,9 @@ export function CreateListingForm({
             })}
           </div>
         </fieldset>
-        <fieldset className={fieldsetClass}>
-          <legend className={`${legendClass} sm:col-span-2`}>Thông tin cơ bản</legend>
-          <label className={`${labelClass} sm:col-span-2`}>
+        <fieldset className={`grid gap-3 sm:grid-cols-3 ${needsPosterRoleSelection ? 'lg:grid-cols-4' : ''}`}>
+          <legend className={`${legendClass} sm:col-span-full`}>Thông tin cơ bản</legend>
+          <label className={`${labelClass} sm:col-span-full`}>
             <span className="font-medium text-slate-700">Tiêu đề *</span>
             <input
               name="title"
@@ -667,8 +641,8 @@ export function CreateListingForm({
             />
           </label>
           {multiZone ? (
-            <p className="rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-sm text-teal-900 sm:col-span-2">
-              Giá, diện tích và loại phòng nhập theo <b>từng khu</b> ở bước tiếp theo. Giá hiển thị của tin tự
+            <p className="rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-sm text-teal-900 sm:col-span-full">
+              Giá, tiền cọc, diện tích và loại phòng nhập theo <b>từng khu</b> ở bước tiếp theo. Giá hiển thị của tin tự
               lấy theo khu còn phòng trống rẻ nhất.
             </p>
           ) : null}
@@ -751,17 +725,21 @@ export function CreateListingForm({
           ) : null}
         </fieldset>
 
-        <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <legend className={`${legendClass} sm:col-span-2 lg:col-span-4`}>Chi phí đi kèm</legend>
-          <label className={labelClass}>
-            <span className="font-medium text-slate-700">Đặt cọc</span>
-            <ListingMoneyInput
-              name="deposit"
-              min={0}
-              defaultValue={initialListing?.deposit ?? 0}
-              className={`${inputClass} tabular-nums`}
+        <fieldset
+          className={`grid gap-3 sm:grid-cols-3 ${multiZone ? '' : 'lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]'}`}
+        >
+          <legend className={`${legendClass} sm:col-span-full`}>Chi phí đi kèm</legend>
+          {/* Cơ sở nhiều khu: tiền cọc chỉ nhập ở từng khu */}
+          <div className={`${labelClass} sm:col-span-full lg:col-span-1 ${multiZone ? '!hidden' : ''}`}>
+            <ListingDepositInput
+              label={<span className="font-medium text-slate-700">Đặt cọc</span>}
+              named
+              disabled={multiZone}
+              defaultAmount={initialListing?.deposit ?? 0}
+              defaultMonths={initialListing?.depositMonths}
+              className={inputClass}
             />
-          </label>
+          </div>
           <label className={labelClass}>
             <span className="font-medium text-slate-700">Điện (đ/kWh)</span>
             <ListingMoneyInput
@@ -849,23 +827,20 @@ export function CreateListingForm({
           listingIdForForm ? (
             <ListingZonesManager
               listingId={listingIdForForm}
-              listingImages={previewImages.filter((url) => /^https?:\/\//.test(url) || url.startsWith('/'))}
+              listingImages={savedPreviewImages}
               posterTypeLabel={posterTypeLabel(posterRole || 'chu_nha')}
               embedded
               onStateChange={onZonesState}
             />
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-600">
-              <p>Đang tạo bản nháp để quản lý khu &amp; phòng…</p>
-              <button
-                type="button"
-                className={`${btnGhost} mt-3`}
-                disabled={pending}
-                onClick={() => void persistDraft()}
-              >
-                Thử lại
-              </button>
-            </div>
+            <>
+              <input type="hidden" name={ZONES_DRAFT_FIELD} value={JSON.stringify(zoneDrafts)} />
+              <ListingZonesDraftEditor
+                zones={zoneDrafts}
+                onChange={setZoneDrafts}
+                listingImages={savedPreviewImages}
+              />
+            </>
           )
         ) : null}
       </div>
@@ -888,14 +863,10 @@ export function CreateListingForm({
             <ListingContentAssistant
               compact
               listingId={listingIdForForm}
-              // Lưu nháp (tạo tin nếu chưa có) để AI dùng dữ liệu mới nhất của form
-              ensureListingId={ensureSavedForAi}
               onAccepted={applyGeneratedContent}
-              note={
-                allowDraftAutosave
-                  ? null
-                  : 'AI dùng dữ liệu ĐÃ LƯU của tin — nếu vừa sửa giá, loại phòng hoặc địa chỉ, bấm "Cập nhật tin" trước.'
-              }
+              note={`AI dùng dữ liệu ĐÃ LƯU của tin — nếu vừa sửa giá, loại phòng hoặc địa chỉ, bấm "${
+                allowDraftAutosave ? 'Lưu nháp' : 'Cập nhật tin'
+              }" trước.`}
             />
           </div>
           <ListingMediaFields
