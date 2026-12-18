@@ -126,6 +126,28 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     type: 'group',
+    id: 'cadastral',
+    label: 'Dữ liệu địa chính',
+    icon: 'map',
+    children: [
+      { href: '/admin/cadastral', label: 'Tổng quan ranh thửa' },
+      { href: '/admin/cadastral/upload', label: 'Upload dữ liệu' },
+    ],
+  },
+  {
+    type: 'group',
+    id: 'planning',
+    label: 'Dữ liệu quy hoạch',
+    icon: 'layers',
+    children: [
+      { href: '/admin/planning', label: 'Tổng quan & job DGN' },
+      { href: '/admin/planning/file-uploads', label: 'Quản lý file uploads' },
+      { href: '/admin/planning/articles', label: 'Bài viết quy hoạch' },
+    ],
+  },
+  { type: 'link', href: '/admin/maps', label: 'Bản đồ nội bộ', icon: 'map' },
+  {
+    type: 'group',
     id: 'system',
     label: 'Hệ thống',
     icon: 'settings',
@@ -237,6 +259,14 @@ function NavIcon({ name, className }: { name: string; className?: string }) {
       <svg viewBox="0 0 24 24" fill="none" className={c}>
         <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" stroke="currentColor" strokeWidth="1.8" />
         <path d="M8 12.5h8M8 15.5h5" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (name === 'layers') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className={c}>
+        <path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8 12 3.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
       </svg>
     );
   }

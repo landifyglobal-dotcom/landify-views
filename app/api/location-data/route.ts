@@ -46,7 +46,11 @@ export async function GET(request: Request) {
   }
 
   const base = getNestApiBaseUrl();
-  const endpoint = buildLocationPath(mode, type, parentId);
+  // Địa chỉ cũ: ?by=province → mọi xã/phường của tỉnh (kèm quận/huyện), để chọn xã/phường thuộc nhiều quận/huyện
+  const endpoint =
+    mode === 'old' && type === 'ward' && url.searchParams.get('by') === 'province'
+      ? `/location-data/old/list-ward-by-province/${encodeURIComponent(parentId)}`
+      : buildLocationPath(mode, type, parentId);
   const response = await nestFetch(`${base}${endpoint}`, { cache: 'no-store' });
   const json = await response.json();
   return NextResponse.json(json, { status: response.status });
